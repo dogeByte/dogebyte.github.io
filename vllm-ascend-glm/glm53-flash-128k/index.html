@@ -15,6 +15,7 @@ main{max-width:1210px;margin:auto;padding:26px 24px 52px}h1,h2,h3,h4,p{margin:0}
 .operator-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:24px;margin-top:24px}.operator{border-top:1px solid var(--line);padding-top:17px;min-width:0;scroll-margin-top:16px}.operator h3{font:650 17px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.operator .muted{min-height:25px;margin:4px 0 8px}.operator-link{font:650 13px ui-monospace,Consolas,monospace}
 .graph{border:1px solid var(--line);border-radius:8px;padding:8px 10px 7px}.graph canvas{display:block;width:100%;height:142px;touch-action:pan-y;cursor:crosshair}.graph h4{padding:1px 7px 0}.graph output{display:block;padding:0 7px;min-height:21px;color:var(--muted);font-size:13px}.graph canvas:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .table-wrap{overflow:auto;margin-top:10px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);background:#f7f9fd;font-weight:650}.overview-point{display:grid;grid-template-columns:max-content 1fr;gap:1px 9px;margin:0;font-size:12px;line-height:1.45}.overview-point dt{text-align:left;color:var(--muted)}.overview-point dd{margin:0}.method-note{margin-top:14px}
+#mbu-mfu{margin-top:16px}
 .formula{padding:8px 11px;background:#f0f5fb;border-radius:6px;font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 @media(max-width:680px){main{padding:14px}.hero,.panel{padding:15px}.operator-list{grid-template-columns:minmax(0,1fr)}.graph canvas{height:132px}}
 @media print{body{background:#fff}.panel{break-inside:avoid}.operator{break-inside:avoid}.phase.panel{break-inside:auto}}
@@ -37,18 +38,19 @@ main{max-width:1210px;margin:auto;padding:26px 24px 52px}h1,h2,h3,h4,p{margin:0}
   </div>
   <p>原始 L3 保留 2,633 个张量，L4 保留 2,626 个，L45 保留 2,633 个。另保留 351 个全局张量，包括词嵌入、输出头、归一化、mHC 与量化参数。两台机器的减层权重一致，共 20 个分片、8,243 个张量，张量数据共 28,763,079,640 B。</p>
   <p class="muted">Flash 主模型运行一轮，SFA 走 KeyPool 和稀疏注意力，KDA 使用独立的状态缓存。D 启用 ReplaySSM 和 5 个 MTP 草稿 token。</p>
+  <h3 id="mbu-mfu">MBU / MFU 计算公式</h3>
+  <p class="formula">HBM MBU = 100% × Σ(目标回放窗口 HBM 读字节 + 写字节) ÷ Σ(同 die HBM 峰值字节每秒 × 同窗口有效秒数)</p>
+  <p>每 die HBM 峰值为 1.6 × 10¹² B/s，硬件计数按 100 Hz 采样。分子和分母使用同一 die、同一批有效采样区间。共享采样窗口包含原生调用必需的辅助任务。</p>
+  <p class="formula">Cube MFU = 100% × Σ(各精度 Cube 运算数 ÷ 同精度单 die 峰值运算数每秒) ÷ Σ(同一组任务的设备秒数)</p>
+  <p>A3 每 die 的 BF16/FP16 峰值为 280 TFLOP/s，INT8 峰值为 560 TOPS。优先使用有效的 CANN 硬件计数。形状计算采用逻辑 GEMM 运算量与同一回放的设备时间。MlaPrologV3 按三组 INT8 投影和一组 BF16 投影分别归一化。确认走 Vector、AI CPU 或 HCCL 的任务，Cube MFU 为 0%。MBU 与 MFU 的最大可能值均为 100%。</p>
 </section>
 <div id="phases"></div>
 <section class="panel" id="method">
   <h2>统计口径</h2>
   <p>纯 P 和纯 D 分别用 B1–B50 的在线轨迹为算子排序。在每个 batch，将算子的累计设备耗时除以该 batch 纳入统计的 rank-step 数。再将 50 个 batch 的结果等权相加，按合计值降序取前 20。</p>
   <p>各 B 列的占比根据在线设备轨迹计算，为该算子在该 batch 的累计设备耗时除以同侧、同 batch 全部算子的累计设备耗时，分母包含纯通信任务。重叠的设备任务分别计入，未触发的算子贡献为 0%。</p>
-  <p>耗时曲线与表中的耗时、MBU、MFU 均来自独立回放。单算子耗时取通过设备签名核验的原生任务中位数，同批有多个可用签名时优先使用线上耗时贡献最高的签名。</p>
+  <p>耗时曲线与表中的耗时、<a href="#mbu-mfu">MBU、MFU</a> 均来自独立回放。单算子耗时取通过设备签名核验的原生任务中位数，同批有多个可用签名时优先使用线上耗时贡献最高的签名。</p>
   <p>单算子复现使用线上捕获的张量形状、精度、格式和任务类型，张量内容由测试构造。设备签名缺少形状时，根据稳态批次、每请求 6 个 token 和运行时接口构造对应输入。</p>
-  <p class="formula">HBM MBU = 100% × Σ(目标回放窗口 HBM 读字节 + 写字节) ÷ Σ(同 die HBM 峰值字节每秒 × 同窗口有效秒数)</p>
-  <p>每 die HBM 峰值为 1.6 × 10¹² B/s，硬件计数按 100 Hz 采样。分子和分母使用同一 die、同一批有效采样区间。共享采样窗口包含原生调用必需的辅助任务。</p>
-  <p class="formula">Cube MFU = 100% × Σ(各精度 Cube 运算数 ÷ 同精度单 die 峰值运算数每秒) ÷ Σ(同一组任务的设备秒数)</p>
-  <p>A3 每 die 的 BF16/FP16 峰值为 280 TFLOP/s，INT8 峰值为 560 TOPS。优先使用有效的 CANN 硬件计数。形状计算采用逻辑 GEMM 运算量与同一回放的设备时间。MlaPrologV3 按三组 INT8 投影和一组 BF16 投影分别归一化。确认走 Vector、AI CPU 或 HCCL 的任务，Cube MFU 为 0%。MBU 与 MFU 的最大可能值均为 100%。</p>
   <p>同一批次取已核验独立样本中各项利用率的最大值。主要 Bound 按回放设备耗时加权，取主导硬件流水或通信任务类型。表格中的 Bound 取对应批次的回放结果，耗时曲线在 B14、B28、B44 的实测点标注对应的 Bound。流水计数不足以判定时标作「未判定」。</p>
   <p>折线用实线连接连续实测的批次。线上未触发的批次标为「未触发」，缺少通过核验的回放指标用破折号表示。鼠标悬停或用键盘方向键可查看批次与数值。</p>
   <p class="method-note"><a href="https://biuapha.github.io/LLM-Analysis/glm53_prefill_decode_operator_block_diagram.html?v=dede271#mtp5-curves">GLM-5.3 Case 2</a> · <a href="https://www.hiascend.com/doc_center/source/en/CANNCommunityEdition/900/devaids/Profiling/atlasprofiling_16_0069.html">CANN ArithmeticUtilization</a></p>
