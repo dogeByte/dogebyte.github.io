@@ -1,0 +1,96 @@
+---
+layout: default
+title: vLLM-GLM
+permalink: /vllm-glm/
+---
+<style>
+  .glm-report-directory {
+    padding-top: clamp(2.5rem, 7vh, 5.5rem);
+    padding-bottom: 3.5rem;
+  }
+  .glm-report-directory h1 {
+    margin: 1rem 0 0.5rem;
+  }
+  .glm-report-directory p {
+    margin: 0 0 1.5rem;
+  }
+  .glm-report-directory ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .glm-report-directory li {
+    margin: 0;
+  }
+  .glm-report-directory li a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-height: 100%;
+    padding: 1rem 2.5rem 1rem 1.125rem;
+    box-sizing: border-box;
+    border: 1px solid #d8e2e8;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #172c3b;
+    text-decoration: none;
+  }
+  .glm-report-directory li a:hover,
+  .glm-report-directory li a:focus-visible {
+    border-color: #477997;
+    background: #f4f8fb;
+  }
+  .glm-report-directory a:focus-visible {
+    outline: 2px solid #356686;
+    outline-offset: 3px;
+  }
+  .glm-report-directory li a::after {
+    position: absolute;
+    top: 1rem;
+    right: 1.125rem;
+    content: "→";
+    color: #356686;
+  }
+  .glm-report-directory li strong {
+    font-size: 1.1rem;
+  }
+  .glm-report-directory li span {
+    color: #445969;
+    font-size: 0.875rem;
+  }
+</style>
+<div class="container glm-report-directory">
+  <a href="{{ '/' | prepend: site.baseurl }}">← 博客首页</a>
+  <h1>vLLM-GLM</h1>
+  <p>推理性能实测报告</p>
+  <ul>
+    <li>
+      <a href="./glm54-8k/">
+        <strong>GLM-5.4 · 8K</strong>
+        <span>纯 P / 纯 D 单算子实测</span>
+      </a>
+    </li>
+    <li>
+      <a href="./glm54-16k/">
+        <strong>GLM-5.4 · 16K</strong>
+        <span>纯 P / 纯 D 单算子实测</span>
+      </a>
+    </li>
+    <li>
+      <a href="./glm54-128k/">
+        <strong>GLM-5.4 · 128K</strong>
+        <span>纯 P / 纯 D 单算子实测（v2）</span>
+      </a>
+    </li>
+    <li>
+      <a href="./glm53-a3-batch/">
+        <strong>GLM-5.3 · A3 / A5</strong>
+        <span>16 项算子耗时对比与 A3 整模重构</span>
+      </a>
+    </li>
+  </ul>
+</div>
