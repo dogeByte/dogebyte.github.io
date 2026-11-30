@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="vLLM-Ascend-GLM 推理性能报告。查阅 GLM-5.4 单算子实测、GLM-5.3 Flash 在 A3 和 A5 上的算子耗时对比，以及 128K 减层采集结果。">
+  <meta name="description" content="vLLM-Ascend-GLM 推理性能报告。查阅 GLM-5.4 单算子实测、GLM-5.3 Flash 在 A3 和 A5 上的算子耗时对比，以及 128K 减层采集结果。查看原始算子明细文件信息。">
   <title>vLLM-Ascend-GLM · 推理性能报告</title>
   <style>
     :root {
@@ -202,7 +202,7 @@
       <h1>vLLM-Ascend-GLM</h1>
     </header>
 
-    <nav aria-label="实测报告">
+    <nav aria-label="专区导航">
       <section aria-labelledby="glm54">
         <div class="group-head">
           <h2 id="glm54">GLM-5.4</h2>
@@ -235,6 +235,15 @@
             <span class="report-link__arrow" aria-hidden="true">→</span>
           </a>
         </div>
+      </section>
+      <section aria-label="数据下载">
+        <a class="report-link" href="./raw-data/">
+          <span>
+            <strong class="report-link__title">原始数据</strong>
+            <span class="report-link__detail">算子明细 · CSV</span>
+          </span>
+          <span class="report-link__arrow" aria-hidden="true">→</span>
+        </a>
       </section>
     </nav>
   </main>
