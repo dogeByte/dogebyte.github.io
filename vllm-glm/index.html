@@ -1,96 +1,227 @@
----
-layout: default
-title: vLLM-GLM
-permalink: /vllm-glm/
----
-<style>
-  .glm-report-directory {
-    padding-top: clamp(2.5rem, 7vh, 5.5rem);
-    padding-bottom: 3.5rem;
-  }
-  .glm-report-directory h1 {
-    margin: 1rem 0 0.5rem;
-  }
-  .glm-report-directory p {
-    margin: 0 0 1.5rem;
-  }
-  .glm-report-directory ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 0.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .glm-report-directory li {
-    margin: 0;
-  }
-  .glm-report-directory li a {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    min-height: 100%;
-    padding: 1rem 2.5rem 1rem 1.125rem;
-    box-sizing: border-box;
-    border: 1px solid #d8e2e8;
-    border-radius: 0.5rem;
-    background: #fff;
-    color: #172c3b;
-    text-decoration: none;
-  }
-  .glm-report-directory li a:hover,
-  .glm-report-directory li a:focus-visible {
-    border-color: #477997;
-    background: #f4f8fb;
-  }
-  .glm-report-directory a:focus-visible {
-    outline: 2px solid #356686;
-    outline-offset: 3px;
-  }
-  .glm-report-directory li a::after {
-    position: absolute;
-    top: 1rem;
-    right: 1.125rem;
-    content: "→";
-    color: #356686;
-  }
-  .glm-report-directory li strong {
-    font-size: 1.1rem;
-  }
-  .glm-report-directory li span {
-    color: #445969;
-    font-size: 0.875rem;
-  }
-</style>
-<div class="container glm-report-directory">
-  <a href="{{ '/' | prepend: site.baseurl }}">← 博客首页</a>
-  <h1>vLLM-GLM</h1>
-  <p>推理性能实测报告</p>
-  <ul>
-    <li>
-      <a href="./glm54-8k/">
-        <strong>GLM-5.4 · 8K</strong>
-        <span>纯 P / 纯 D 单算子实测</span>
-      </a>
-    </li>
-    <li>
-      <a href="./glm54-16k/">
-        <strong>GLM-5.4 · 16K</strong>
-        <span>纯 P / 纯 D 单算子实测</span>
-      </a>
-    </li>
-    <li>
-      <a href="./glm54-128k/">
-        <strong>GLM-5.4 · 128K</strong>
-        <span>纯 P / 纯 D 单算子实测（v2）</span>
-      </a>
-    </li>
-    <li>
-      <a href="./glm53-a3-batch/">
-        <strong>GLM-5.3 · A3 / A5</strong>
-        <span>16 项算子耗时对比与 A3 整模重构</span>
-      </a>
-    </li>
-  </ul>
-</div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="vLLM-GLM 推理性能报告。查阅 GLM-5.4 单算子实测及 GLM-5.3 Flash 在 A3 和 A5 上的算子耗时对比。">
+  <title>vLLM-GLM · 推理性能报告</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #10151d;
+      --surface: #18212c;
+      --text: #eff5f7;
+      --muted: #b0c1ce;
+      --accent: #9decce;
+      --border: #344653;
+      font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 60% 0%, #1b2734, transparent 44rem), var(--page);
+      color: var(--text);
+    }
+
+    main {
+      width: min(calc(100% - 2.5rem), 62rem);
+      margin-inline: auto;
+      padding-block: clamp(2rem, 8vw, 5rem);
+    }
+
+    .masthead {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: clamp(1.5rem, 6vw, 3.5rem);
+      border: 1px solid var(--border);
+      border-radius: 1.25rem;
+      background: linear-gradient(110deg, #1c2835 24%, #1b3b3e 100%);
+    }
+
+    .masthead::before {
+      position: absolute;
+      z-index: -1;
+      inset: 0 0 0 28%;
+      background-image:
+        linear-gradient(90deg, #a9e7d324 1px, transparent 1px),
+        linear-gradient(#a9e7d324 1px, transparent 1px);
+      background-size: 1.625rem 1.625rem;
+      mask-image: linear-gradient(90deg, transparent, #000);
+      content: "";
+    }
+
+    .masthead p {
+      margin: 0 0 0.75rem;
+      color: var(--accent);
+      font-size: 0.9375rem;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.625rem, 8vw, 5.75rem);
+      font-weight: 720;
+      letter-spacing: -0.055em;
+      line-height: 1;
+    }
+
+    nav {
+      margin-top: clamp(1.75rem, 5vw, 3rem);
+    }
+
+    section + section {
+      margin-top: 2rem;
+    }
+
+    .group-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.375rem 0.875rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .group-head h2, .group-head p {
+      margin: 0;
+    }
+
+    .group-head h2 {
+      font-size: 1.25rem;
+      font-weight: 650;
+    }
+
+    .group-head p {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+
+    .lengths {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .report-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      min-height: 5.75rem;
+      padding: 1rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: 0.875rem;
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .report-link:hover, .report-link:focus-visible {
+      border-color: #7db9ab;
+      background: #22343d;
+    }
+
+    .report-link:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .lengths .report-link strong {
+      font-size: 2rem;
+      font-weight: 690;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.04em;
+    }
+
+    .report-link__title {
+      display: block;
+      font-size: 1.125rem;
+      font-weight: 650;
+    }
+
+    .report-link__detail {
+      display: block;
+      margin-top: 0.375rem;
+      color: var(--muted);
+      font-size: 0.875rem;
+      line-height: 1.45;
+    }
+
+    .report-link__arrow {
+      display: grid;
+      flex: 0 0 2rem;
+      place-items: center;
+      height: 2rem;
+      border-radius: 50%;
+      background: #293d45;
+      color: var(--accent);
+      font-size: 1.25rem;
+    }
+
+    @media (max-width: 37rem) {
+      .group-head {
+        align-items: start;
+        flex-direction: column;
+      }
+
+      .lengths {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+
+      .report-link {
+        min-height: 4.25rem;
+      }
+
+      .lengths .report-link strong {
+        font-size: 1.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <p>推理性能报告</p>
+      <h1>vLLM-GLM</h1>
+    </header>
+
+    <nav aria-label="实测报告">
+      <section aria-labelledby="glm54">
+        <div class="group-head">
+          <h2 id="glm54">GLM-5.4</h2>
+          <p>按输入长度查看 Prefill / Decode 单算子实测</p>
+        </div>
+        <ul class="lengths">
+          <li><a class="report-link" href="./glm54-8k/"><strong>8K</strong><span class="report-link__arrow" aria-hidden="true">→</span></a></li>
+          <li><a class="report-link" href="./glm54-16k/"><strong>16K</strong><span class="report-link__arrow" aria-hidden="true">→</span></a></li>
+          <li><a class="report-link" href="./glm54-128k/"><strong>128K</strong><span class="report-link__arrow" aria-hidden="true">→</span></a></li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="glm53">
+        <div class="group-head">
+          <h2 id="glm53">GLM-5.3 Flash</h2>
+        </div>
+        <a class="report-link" href="./glm53-a3-batch/">
+          <span>
+            <strong class="report-link__title">A3 / A5 算子耗时对比</strong>
+            <span class="report-link__detail">16 项算子 · B1–B80 · A3 整模重构</span>
+          </span>
+          <span class="report-link__arrow" aria-hidden="true">→</span>
+        </a>
+      </section>
+    </nav>
+  </main>
+</body>
+</html>
