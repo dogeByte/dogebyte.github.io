@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="vLLM-Ascend-GLM 推理性能报告。查阅 GLM-5.4 单算子实测及 GLM-5.3 Flash 在 A3 和 A5 上的算子耗时对比。">
+  <meta name="description" content="vLLM-Ascend-GLM 推理性能报告。查阅 GLM-5.4 单算子实测、GLM-5.3 Flash 在 A3 和 A5 上的算子耗时对比，以及 128K 减层采集结果。">
   <title>vLLM-Ascend-GLM · 推理性能报告</title>
   <style>
     :root {
@@ -112,6 +112,12 @@
       list-style: none;
     }
 
+    .flash-reports {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
     .report-link {
       display: flex;
       align-items: center;
@@ -174,7 +180,7 @@
         flex-direction: column;
       }
 
-      .lengths {
+      .lengths, .flash-reports {
         grid-template-columns: 1fr;
         gap: 0.5rem;
       }
@@ -213,13 +219,22 @@
         <div class="group-head">
           <h2 id="glm53">GLM-5.3 Flash</h2>
         </div>
-        <a class="report-link" href="./glm53-a3-batch/">
-          <span>
-            <strong class="report-link__title">A3 / A5 算子耗时对比</strong>
-            <span class="report-link__detail">16 项算子 · B1–B80 · A3 整模重构</span>
-          </span>
-          <span class="report-link__arrow" aria-hidden="true">→</span>
-        </a>
+        <div class="flash-reports">
+          <a class="report-link" href="./glm53-a3-batch/">
+            <span>
+              <strong class="report-link__title">A3 / A5 算子耗时对比</strong>
+              <span class="report-link__detail">16 项算子 · B1–B80 · A3 整模重构</span>
+            </span>
+            <span class="report-link__arrow" aria-hidden="true">→</span>
+          </a>
+          <a class="report-link" href="./glm53-flash-128k/">
+            <span>
+              <strong class="report-link__title">128K 减层采集</strong>
+              <span class="report-link__detail">Ascend A3 · W8A8 · 纯 P / 纯 D</span>
+            </span>
+            <span class="report-link__arrow" aria-hidden="true">→</span>
+          </a>
+        </div>
       </section>
     </nav>
   </main>
