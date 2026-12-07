@@ -45,6 +45,34 @@
     padding: clamp(16px, 3vw, 36px);
   }
 
+  /* Back Navigation */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--bg-elev);
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .back-link:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+  }
+  .back-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @media print {
+    .back-link { display: none; }
+  }
+
   /* Hero Header */
   header.hero {
     position: relative;
@@ -498,6 +526,8 @@
 </head>
 <body>
 <div class="page-wrap">
+
+  <a class="back-link" id="back-link" href="./"><span aria-hidden="true">←</span>返回上一页</a>
 
   <!-- HERO HEADER -->
   <header class="hero">
@@ -1296,6 +1326,15 @@
 
 <script>
   (function () {
+    const backLink = document.getElementById('back-link');
+    backLink.addEventListener('click', function (event) {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+
     const shareEl = document.getElementById('in-share');
     const uCurrEl = document.getElementById('in-ucurr');
     const uTgtEl = document.getElementById('in-utarget');
