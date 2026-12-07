@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大模型推理 Top 可优化算子识别方法指导</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #09121e;
+    --bg-elev: #0f1c2d;
+    --surface: #132338;
+    --surface-2: #182c45;
+    --line: #27405c;
+    --line-strong: #37587d;
+    --text: #eaf2fb;
+    --muted: #9eb4ca;
+    --accent: #67d7f4;
+    --accent-dim: rgba(103, 215, 244, 0.14);
+    --green: #4ade80;
+    --green-dim: rgba(74, 222, 128, 0.14);
+    --warn: #fbbf24;
+    --warn-dim: rgba(251, 191, 36, 0.14);
+    --red: #f87171;
+    --red-dim: rgba(248, 113, 113, 0.15);
+    --purple: #c084fc;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at 15% 0%, #11243b 0%, var(--bg) 48%);
+    color: var(--text);
+    font: 15px/1.72 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Layout Shell */
+  .page-wrap {
+    width: min(1340px, 100%);
+    margin: 0 auto;
+    padding: clamp(16px, 3vw, 36px);
+  }
+
+  /* Back Navigation */
+  .back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 8px 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--bg-elev);
+    color: var(--accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.18s ease, border-color 0.18s ease;
+  }
+  .back-link:hover {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+  }
+  .back-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @media print {
+    .back-link { display: none; }
+  }
+
+  /* Hero Header */
+  header.hero {
+    position: relative;
+    padding: clamp(24px, 4vw, 48px);
+    background: linear-gradient(135deg, #172e47 0%, #0f1f33 60%, #13273f 100%);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    overflow: hidden;
+  }
+  header.hero::after {
+    content: "";
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    background: radial-gradient(circle, rgba(103, 215, 244, 0.14) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid rgba(103, 215, 244, 0.3);
+  }
+  .badge.neutral {
+    background: rgba(158, 180, 202, 0.1);
+    color: var(--muted);
+    border-color: var(--line);
+  }
+  h1 {
+    margin: 0 0 12px;
+    font-size: clamp(1.75rem, 3.6vw, 2.65rem);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+  }
+  .hero-sub {
+    max-width: 880px;
+    margin: 0 0 22px;
+    color: var(--muted);
+    font-size: 15.5px;
+  }
+
+  /* Quick Metric Strip in Hero */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .kpi-card {
+    background: rgba(9, 18, 30, 0.55);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .kpi-card .label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .kpi-card .val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-card .desc {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Sticky Navigation */
+  nav.toc {
+    position: sticky;
+    top: 10px;
+    z-index: 40;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 18px 0 28px;
+    padding: 8px 12px;
+    background: rgba(15, 28, 45, 0.88);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }
+  nav.toc a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    transition: all 0.18s ease;
+  }
+  nav.toc a:hover, nav.toc a:focus-visible {
+    color: var(--text);
+    background: var(--accent-dim);
+  }
+
+  /* Sections */
+  section.chapter {
+    margin: 34px 0;
+    padding: clamp(20px, 3vw, 32px);
+    background: var(--bg-elev);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    scroll-margin-top: 72px;
+  }
+  .chapter-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chapter-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-dim);
+    border: 1px solid rgba(103, 215, 244, 0.35);
+    padding: 2px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  h2 {
+    margin: 0;
+    font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+    color: #fff;
+  }
+  h3 {
+    margin: 24px 0 10px;
+    font-size: 1.12rem;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h4 {
+    margin: 14px 0 6px;
+    font-size: 1rem;
+    color: #fff;
+  }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 14px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  strong { color: #ffffff; }
+  a.ext-link {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(103, 215, 244, 0.55);
+    font-family: var(--mono);
+    font-size: 0.88em;
+  }
+  a.ext-link:hover {
+    color: #ffffff;
+    border-bottom-color: #ffffff;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: rgba(103, 215, 244, 0.1);
+    color: #9be7fb;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(103, 215, 244, 0.2);
+  }
+
+  /* Grid Helpers */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 14px 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+  .card.highlight {
+    border-color: rgba(103, 215, 244, 0.45);
+    background: linear-gradient(180deg, rgba(103, 215, 244, 0.06) 0%, var(--surface) 100%);
+  }
+  .card.zone-red {
+    border-color: rgba(248, 113, 113, 0.5);
+    background: linear-gradient(180deg, var(--red-dim) 0%, var(--surface) 100%);
+  }
+  .card.zone-warn {
+    border-color: rgba(251, 191, 36, 0.5);
+    background: linear-gradient(180deg, var(--warn-dim) 0%, var(--surface) 100%);
+  }
+  .card.zone-green {
+    border-color: rgba(74, 222, 128, 0.5);
+    background: linear-gradient(180deg, var(--green-dim) 0%, var(--surface) 100%);
+  }
+
+  /* Formula Boxes (Self-contained Typography) */
+  .formula-box {
+    margin: 14px 0;
+    padding: 14px 18px;
+    background: #0a1422;
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 14px;
+    overflow-x: auto;
+  }
+  .formula-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 15.5px;
+    color: #fff;
+    font-weight: 600;
+  }
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 4px;
+  }
+  .frac .num {
+    border-bottom: 1.5px solid var(--accent);
+    padding: 0 6px 2px;
+  }
+  .frac .den {
+    padding: 2px 6px 0;
+  }
+  .formula-note {
+    margin-top: 8px;
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  /* Callout Blocks */
+  .callout {
+    margin: 16px 0;
+    padding: 14px 18px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--warn);
+  }
+  .callout.info { border-left-color: var(--accent); }
+  .callout.success { border-left-color: var(--green); }
+  .callout-title {
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #fff;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    margin: 14px 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    font-size: 13.8px;
+  }
+  th, td {
+    padding: 10px 13px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    background: #172b42;
+    color: #fff;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  tbody tr:nth-child(odd) td { background: rgba(19, 35, 56, 0.72); }
+  tbody tr:nth-child(even) td { background: rgba(14, 27, 44, 0.72); }
+  tbody tr:hover td { background: rgba(103, 215, 244, 0.08); }
+  tr:last-child td { border-bottom: 0; }
+
+  /* Pill Tags */
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--mono);
+  }
+  .tag.red { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.35); }
+  .tag.warn { background: var(--warn-dim); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.35); }
+  .tag.green { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74, 222, 128, 0.35); }
+  .tag.cyan { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(103, 215, 244, 0.35); }
+
+  /* SVG Figure Containers */
+  figure.diagram {
+    margin: 18px 0;
+    padding: 16px;
+    background: #0a1422;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  figure.diagram svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* Interactive Details */
+  details {
+    margin: 10px 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  details[open] { border-color: var(--line-strong); }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: #fff;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::after {
+    content: "展开详情 ▾";
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+  details[open] summary::after { content: "收起 ▴"; }
+  details .details-body {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    color: var(--text);
+  }
+
+  /* Interactive Amdahl Calculator */
+  .calc-box {
+    margin-top: 16px;
+    padding: 18px;
+    background: #0a1422;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+  }
+  .calc-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .calc-field label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .calc-field input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+  .calc-results {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .calc-res-item {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .calc-res-item .r-lbl { font-size: 12px; color: var(--muted); }
+  .calc-res-item .r-val { font-size: 17px; font-weight: 700; color: var(--green); font-family: var(--mono); margin-top: 2px; }
+
+  footer {
+    margin-top: 32px;
+    padding: 18px 0 8px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .kpi-strip, .grid-3, .calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .kpi-strip, .grid-3, .calc-grid, .calc-results { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; color: #111; }
+    nav.toc, .calc-box { display: none; }
+    section.chapter, .card, header.hero { border-color: #ccc; background: #fff; color: #111; box-shadow: none; }
+    h1, h2, h3, h4, strong, th { color: #000; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <a class="back-link" id="back-link" href="./"><span aria-hidden="true">←</span>返回上一页</a>
+
+  <!-- HERO HEADER -->
+  <header class="hero">
+    <div class="badge-row">
+      <span class="badge">大模型推理性能优化方法</span>
+      <span class="badge neutral">单 Die 硬件基线 · 算子扫描 · 物理标尺诊断</span>
+      <span class="badge neutral">Ascend A3（单 Die）vs. NVIDIA H20 参照体系</span>
+    </div>
+    <h1>大模型推理 Top 可优化算子识别方法指导</h1>
+    <p class="hero-sub">
+      建立从端到端业务 SLA 目标与单 Die 硬件规格基线出发，经过全栈部署与调度漏斗收敛，依托自动化【算子扫描（operator-scan）】与 MFU/MBU/Bound 物理度量标尺，精准定位高优化空间核心算子的标准化工程决策体系。
+    </p>
+    <div class="kpi-strip">
+      <div class="kpi-card">
+        <div class="label">性能诊断前提</div>
+        <div class="val">四阶段收敛</div>
+        <div class="desc">并行/Batch/空泡/小算子均已调优</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">算子红线保底阈值</div>
+        <div class="val" style="color: var(--red);">max(MFU, MBU) &lt; 40%</div>
+        <div class="desc">存在显著结构性低效，列为 Top1 攻关</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">算子标杆牵引目标</div>
+        <div class="val" style="color: var(--green);">max(MFU, MBU) &ge; 75%</div>
+        <div class="desc">对齐 DeepSeek 开源算子物理极限</div>
+      </div>
+      <div class="kpi-card">
+        <div class="label">优先级排序准绳</div>
+        <div class="val">低效度 &times; 步时占比</div>
+        <div class="desc">基于阿姆达尔定律最大化端到端收益</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- STICKY TOC -->
+  <nav class="toc" aria-label="章节导航">
+    <a href="#ch1">一、目标体系与硬件基线</a>
+    <a href="#ch2">二、性能优化漏斗与边界</a>
+    <a href="#ch3">三、MFU / MBU 物理标尺</a>
+    <a href="#ch4">四、自动化算子扫描方法</a>
+    <a href="#ch5">五、Top 算子筛选与决策</a>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 1 -->
+  <!-- ===================================================================== -->
+  <section class="chapter" id="ch1">
+    <div class="chapter-header">
+      <span class="chapter-num">CHAPTER 01</span>
+      <h2>性能优化目标体系与硬件能力基线映射</h2>
+    </div>
+
+    <h3>1.1 核心观测指标与业务 SLA 约束</h3>
+    <p>
+      在大模型推理服务（尤其是 PD 分离架构）的性能工程中，一切底层算子优化最终必须服务于端到端业务 SLA（服务等级协议）。评估推理系统效能需锁定三大核心观测维度：
+    </p>
+    <div class="grid-3">
+      <div class="card">
+        <h4>1. 首字延迟（TTFT）</h4>
+        <p>衡量 <strong>Prefill 阶段</strong>从请求进入调度队列到输出首个 Token 的总耗时。在长上下文（如 16K～128K）场景下，TTFT 主要受制于 <code>Cube</code> 矩阵计算吞吐与上下文并行（PCP）通信开销。</p>
+      </div>
+      <div class="card">
+        <h4>2. 每 Token 生成延迟（TPOT）</h4>
+        <p>衡量 <strong>Decode 阶段</strong>稳态自回归生成相邻输出 Token 的平均间隔时间（如 20ms 低时延档或 50ms 高吞吐档）。直接决定用户侧流式输出的流畅度与单步步时上限。</p>
+      </div>
+      <div class="card">
+        <h4>3. SLA 约束下单 Die 有效吞吐</h4>
+        <p>在同时满足 TTFT 与 TPOT 约束的前提下，单个逻辑计算单元（单 Die）每秒可稳定处理的有效 Token 数（Tokens/s/Die）或折算并发请求率（QPS/Die）。</p>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      <div class="formula-main">
+        <span>单步设备时间窗约束：</span>
+        <span>T<sub>step</sub> &le;</span>
+        <div class="frac"><span class="num">SLA<sub>TPOT</sub> &times; &gamma;<sub>accept</sub></span><span class="den">1 + &eta;<sub>overhead</sub></span></div>
+        <span style="margin-left: 16px;">单 Die 有效吞吐：</span>
+        <span>Throughput<sub>die</sub> =</span>
+        <div class="frac"><span class="num">B<sub>active</sub> &times; &gamma;<sub>accept</sub></span><span class="den">T<sub>step</sub></span></div>
+      </div>
+      <div class="formula-note">
+        其中：<strong>T<sub>step</sub></strong> 为单轮主模型前向（Forward）设备执行时间窗；<strong>B<sub>active</sub></strong> 为单 Die 实际活跃并发序列数；<strong>&gamma;<sub>accept</sub></strong> 为投机推理（如 MTP5）平均每步接受的 Token 数；<strong>&eta;<sub>overhead</sub></strong> 为调度、采样及跨阶段传输非重叠开销比例。
+      </div>
+    </div>
+
+    <h3>1.2 目标平台（昇腾 A3）与竞品（NVIDIA H20）单 Die 硬件能力对比及目标推导</h3>
+    <p>
+      在制定相对竞品（NVIDIA H20）的 <strong>X 倍性能目标</strong>前，必须先统一计量口径：华为昇腾 A3（Ascend 910C 架构，双 Die 合封设计）在软件调度（如 <code>DP16</code> / <code>PCP16</code>）与 Profiling 采集（<code>operator-scan</code>）中均以<strong>单 Die（逻辑 NPU）</strong>为最小计量与执行单元，而 NVIDIA H20 为单芯片设计。为保证算子利用率（MFU/MBU）与单步吞吐口径完全对齐，下表统一以<strong>单 Die 逻辑 NPU</strong> 视角与 NVIDIA H20 进行客观对标：
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 21%;">对比维度</th>
+            <th style="width: 41%;">华为昇腾 A3（单 Die 逻辑 NPU 视角）</th>
+            <th style="width: 38%;">NVIDIA H20（96GB SXM 单芯片）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>处理器架构与封装</strong></td>
+            <td>昇腾 910 达芬奇架构（单 Die 逻辑 NPU；物理卡为双 Die 合封）</td>
+            <td>NVIDIA Hopper 架构（4nm 单芯片）</td>
+          </tr>
+          <tr>
+            <td><strong>计算核心规模</strong></td>
+            <td>单 Die <strong>24 个 AI Core</strong></td>
+            <td>单芯片 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
+          </tr>
+          <tr>
+            <td><strong>FP16 / BF16 稠密算力</strong></td>
+            <td>单 Die <strong>280 TFLOPS</strong>（为 H20 的 1.89&times;）</td>
+            <td>单芯片 <strong>148 TFLOPS</strong>（Tensor Core）</td>
+          </tr>
+          <tr>
+            <td><strong>INT8 / FP8 稠密算力</strong></td>
+            <td>单 Die <strong>560 TOPS</strong> INT8（为 H20 的 1.89&times;）</td>
+            <td>单芯片 <strong>296 TOPS</strong>（INT8）/ <strong>296 TFLOPS</strong>（FP8）</td>
+          </tr>
+          <tr>
+            <td><strong>显存容量与类型</strong></td>
+            <td>单 Die <strong>64 GB</strong> HBM（为 H20 的 0.67&times;）</td>
+            <td>单芯片 <strong>96 GB</strong> HBM3（配备 60 MB L2 Cache）</td>
+          </tr>
+          <tr>
+            <td><strong>显存带宽</strong></td>
+            <td>单 Die <strong>1.6 TB/s</strong>（1,600 GB/s，为 H20 的 0.40&times;）</td>
+            <td>单芯片 <strong>4.0 TB/s</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Die 间 / 超节点互联</strong></td>
+            <td>单 Die <strong>196 GB/s 单向</strong>（双向 <strong>392 GB/s</strong>，7 条 HCCS 链路 &times; 224 Gb/s，支持超节点 1:1 无收敛全域互联）</td>
+            <td>单芯片 <strong>450 GB/s 单向</strong>（双向 <strong>900 GB/s</strong> NVLink 4.0，限 8 卡 HGX 域内）</td>
+          </tr>
+          <tr>
+            <td><strong>典型功耗（TDP）</strong></td>
+            <td>单 Die 约 <strong>155W～200W</strong>（按双 Die 整卡 310W～400W 均分）</td>
+            <td>单芯片 <strong>400 W</strong>（SXM 形态）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h4>单 Die 硬件特性差异与推理瓶颈映射</h4>
+    <ul>
+      <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：在单 Die 视角下，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（280 TFLOPS / 560 TOPS）达到 H20 单芯片的 <strong>1.89&times;</strong>，在长序列 Prefill 或大 Batch 矩阵运算中具备显著的理论算力优势。</li>
+      <li><strong>访存密集型博弈（Memory-Bound 维度）</strong>：H20 单芯片具备 <strong>4.0 TB/s</strong> 的 HBM3 带宽与 96 GB 显存，而 A3 单 Die 带宽为 <strong>1.6 TB/s</strong>（H20 的 40%）、容量为 <strong>64 GB</strong>。因此在访存受限的 Decode 阶段，单 Die 必须依靠细粒度并行切分（如 <code>DP16 + QKV TP8</code>）摊薄单 Die 权重读取量，并最大化片上复用与 HBM 带宽利用率（MBU）来释放吞吐潜力。</li>
+      <li><strong>超节点通信拓扑优势（Communication-Bound 维度）</strong>：虽然单 Die 196 GB/s 单向（392 GB/s 双向）链路带宽低于单颗 H20 NVLink，但 A3 支持最大 <strong>384 卡（768 Die）1:1 无收敛</strong>超节点全互联，突破了传统 8 卡域的规模上限，为大规模 MoE 专家并行（EP16+）与上下文并行（PCP16）提供了高扩展性的低延迟通信底座。</li>
+    </ul>
+
+    <h4>典型业务用例场景下的基准倍率推导逻辑</h4>
+    <div class="grid-2">
+      <div class="card highlight">
+        <span class="tag cyan">用例场景一 · 长输入纯 Prefill 吞吐场景</span>
+        <h4>16K 输入 / 1 输出冷请求场景（PD 分离 1P1D，无前缀缓存命中，TTFT &le; 2s）</h4>
+        <p>
+          <strong>负载与瓶颈特征</strong>：典型长上下文首字响应场景（如 16K 提示词冷输入、Prefix Cache 0% 命中，P 实例采用 <code>PCP16 &middot; DP1 &middot; TP1</code> 并行切分）。单步每 Die 需处理数千有效新增 Token，计算访存比极高，核心瓶颈落在 <code>Cube</code> 矩阵算力吞吐（W8A8 / BF16）以及 PCP/EP 集合通信（<code>AllGather</code> / <code>ReduceScatter</code>）分摊效率上。
+        </p>
+        <p style="margin-bottom:0;">
+          <strong>目标倍率推导</strong>：依托 A3 单 Die <strong>1.89&times;</strong> 于 H20 的矩阵峰值算力红利，只要将核心计算与融合专家算子的 MFU 推向高位并控制通信占比，该场景在满足 <code>TTFT &le; 2s</code> 约束下可设定<strong>较高的单 Die 吞吐倍率目标（X<sub>P</sub>，如 2.0&times;）</strong>。
+        </p>
+      </div>
+      <div class="card highlight">
+        <span class="tag warn">用例场景二 · 中长上下文纯 Decode 低时延场景</span>
+        <h4>16K 输入 / 1K 输出稳态解码场景（PD 分离 1P1D，100% 前缀就绪，TPOT &le; 20ms）</h4>
+        <p>
+          <strong>负载与瓶颈特征</strong>：高并发低时延流式生成稳态窗口（如 16K 上下文、1K 输出长度，D 实例采用 <code>DP16 &middot; TP1 &middot; QKV TP8</code> 并启用 <code>MTP5</code> 投机解码）。每轮前向每序列仅推进 <code>q = 6</code> 个验证 Token，算子呈现典型的<strong>访存密集（HBM 权重与 INT8 KV / BF16 SSM 状态读取）与小包通信敏感</strong>特征。
+        </p>
+        <p style="margin-bottom:0;">
+          <strong>目标倍率推导</strong>：受限于单 Die 1.6 TB/s HBM 带宽（H20 的 40%）与 <code>TPOT &le; 20ms</code> 严苛时延红线，A3 需通过 <code>QKV TP8</code> 细粒度权重切分、高接受率投机步长（&gamma;<sub>accept</sub>）及高 MBU 访存优化来摊薄单步访存耗时，因此该场景相对 H20 设定<strong>兼顾带宽约束与并行切分增益的务实倍率目标（X<sub>D</sub>，如 1.6&times;）</strong>。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 2 -->
+  <!-- ===================================================================== -->
+  <section class="chapter" id="ch2">
+    <div class="chapter-header">
+      <span class="chapter-num">CHAPTER 02</span>
+      <h2>大模型推理性能优化漏斗与本方法的切入边界</h2>
+    </div>
+
+    <h3>2.1 全栈性能优化的四个前置演进阶段</h3>
+    <p>
+      在投入人力重写或深度调优底层算子（Kernel）之前，必须遵循<strong>自顶向下、先宏观后微观</strong>的优化漏斗原则。若系统配置或调度流水线本身存在结构性缺陷，单算子优化的收益将被严重掩盖甚至完全抵消。
+    </p>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 920 310" role="img" aria-label="大模型推理全栈性能优化漏斗图">
+        <defs>
+          <linearGradient id="gStage1" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#1e3a5f"/><stop offset="100%" stop-color="#274c77"/>
+          </linearGradient>
+          <linearGradient id="gStage2" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#1b435d"/><stop offset="100%" stop-color="#235a7a"/>
+          </linearGradient>
+          <linearGradient id="gStage3" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#194d63"/><stop offset="100%" stop-color="#216885"/>
+          </linearGradient>
+          <linearGradient id="gStage4" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#165768"/><stop offset="100%" stop-color="#1e788f"/>
+          </linearGradient>
+          <linearGradient id="gTarget" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0e7490"/><stop offset="100%" stop-color="#06b6d4"/>
+          </linearGradient>
+        </defs>
+        <!-- Funnel Trapezoids -->
+        <polygon points="40,16 540,16 515,64 65,64" fill="url(#gStage1)" stroke="#4c7ba8" stroke-width="1.2"/>
+        <text x="290" y="37" fill="#fff" font-size="13.5" font-weight="700" text-anchor="middle">阶段 1：并行切分与量化部署配置锁定</text>
+        <text x="290" y="55" fill="#bdd6ec" font-size="11.5" text-anchor="middle">PD分离配比 · DP / TP / PCP / EP 切分 · W8A8 / INT8 KV / MTP 深度</text>
+
+        <polygon points="72,72 508,72 483,120 97,120" fill="url(#gStage2)" stroke="#4c7ba8" stroke-width="1.2"/>
+        <text x="290" y="93" fill="#fff" font-size="13.5" font-weight="700" text-anchor="middle">阶段 2：并发调度与批处理策略寻优</text>
+        <text x="290" y="111" fill="#bdd6ec" font-size="11.5" text-anchor="middle">在 TTFT / TPOT SLA 边界内调优 max-num-batched-tokens 与 Batch</text>
+
+        <polygon points="104,128 476,128 451,176 129,176" fill="url(#gStage3)" stroke="#4c7ba8" stroke-width="1.2"/>
+        <text x="290" y="149" fill="#fff" font-size="13.5" font-weight="700" text-anchor="middle">阶段 3：Profiling 时间线调度与空泡消除</text>
+        <text x="290" y="167" fill="#bdd6ec" font-size="11.5" text-anchor="middle">消除 Host 下发延迟、流间同步等待与通算未重叠空泡（Bubble）</text>
+
+        <polygon points="136,184 444,184 419,232 161,232" fill="url(#gStage4)" stroke="#4c7ba8" stroke-width="1.2"/>
+        <text x="290" y="205" fill="#fff" font-size="13.5" font-weight="700" text-anchor="middle">阶段 4：图模式（NPU Graph）与碎片小算子融合</text>
+        <text x="290" y="223" fill="#bdd6ec" font-size="11.5" text-anchor="middle">合并高频逐元素/索引/Norm/RoPE 小算子，消除 HBM 往返</text>
+
+        <!-- Boundary Dashed Line -->
+        <line x1="25" y1="242" x2="895" y2="242" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="6 4"/>
+        <text x="565" y="236" fill="#fbbf24" font-size="11.5" font-weight="700">▲ 前置收敛边界（假设已完成）</text>
+
+        <!-- Stage 5: Core Focus -->
+        <rect x="168" y="252" width="244" height="46" rx="8" fill="url(#gTarget)" stroke="#67d7f4" stroke-width="1.8"/>
+        <text x="290" y="273" fill="#fff" font-size="14" font-weight="700" text-anchor="middle">阶段 5：核心大算子深度识别与调优</text>
+        <text x="290" y="290" fill="#e0f7fa" font-size="11.5" text-anchor="middle">本方法切入点 · MFU/MBU 物理诊断</text>
+
+        <!-- Right side callout annotations -->
+        <rect x="570" y="24" width="320" height="196" rx="10" fill="#111f32" stroke="#294158"/>
+        <text x="588" y="48" fill="#67d7f4" font-size="13" font-weight="700">为什么必须先完成前四阶段？</text>
+        <text x="588" y="72" fill="#d0e0f0" font-size="12">1. 并行策略改变矩阵形态（M/N/K 维度与通信量）</text>
+        <text x="588" y="96" fill="#d0e0f0" font-size="12">2. Batch 大小决定算子处于访存区还是计算区</text>
+        <text x="588" y="120" fill="#d0e0f0" font-size="12">3. 若调度空泡占 30%，优化单算子事倍功半</text>
+        <text x="588" y="144" fill="#d0e0f0" font-size="12">4. 未融合小算子会污染步时分母并扭曲 Bound</text>
+        <text x="588" y="176" fill="#fbbf24" font-size="12" font-weight="600">收敛标志：设备时间线紧凑连续，</text>
+        <text x="588" y="196" fill="#fbbf24" font-size="12" font-weight="600">步时完全由核心大算子耗时总和主导。</text>
+      </svg>
+      <figcaption>图 2-1：大模型推理全栈性能优化漏斗与本方法切入边界示意图</figcaption>
+    </figure>
+
+    <h3>2.2 本方法的前提假设与核心命题</h3>
+    <div class="callout info">
+      <div class="callout-title">方法前置假设（Boundary Conditions）</div>
+      本指导书假定<strong>阶段 1 至阶段 4 已基本完成并锁定基线</strong>：部署并行拓扑（如 P 侧 <code>PCP16&middot;DP1&middot;TP1</code>、D 侧 <code>DP16&middot;TP1&middot;QKV TP8</code>）已确定，SLA 约束下的最大并发 Batch 已探明，NPU Graph / 图编译已启用，Host 下发空泡与零散小算子已基本消除。此时，单步执行时间 <code>T<sub>step</sub></code> 高度收敛于若干<strong>核心大算子（Macro Operators）</strong>的耗时叠加。
+      <p style="margin: 8px 0 0; font-size: 13.8px;">
+        <strong>实测收敛特征示例（以 GLM-5.3-Flash 纯 Prefill 扫描 <code>1,024 token/die</code> 排序点为例）</strong>：全步设备时间窗（<code>79,869.71 &mu;s/die/forward</code>）中，仅前 6 类核心大算子即贡献了 <strong>61.84%</strong> 的总耗时——包括 <strong>AllGather 集合通信</strong>（<code>22.80%</code>）、<strong>路由专家通信与 GMM 融合（MegaMoe）</strong>（<code>21.15%</code>）、<strong>ReduceScatter 集合通信</strong>（<code>6.09%</code>）、<strong>KDA 分块状态更新（ChunkFwdH）</strong>（<code>5.22%</code>）、<strong>稀疏注意力聚合（KvQuantSparseFlashAttentionVllm）</strong>（<code>4.29%</code>）以及 <strong>KDA Q/K/V 与门控合并投影（MatMulV3）</strong>（<code>2.29%</code>）；而在 <code>4,096 token/die</code> 高负载点下，上述 6 类核心大算子耗时占比进一步收敛至 <strong>93.86%</strong>，成为决定端到端吞吐的绝对主导项。
+      </p>
+    </div>
+    <p>
+      在此边界下，性能工程面临的核心命题转化为：<strong>如何建立一套客观、可复算的量化方法，从众多核心大算子中精准识别出仍具备显著优化空间的 Top 算子，并量化其优化目标与预期收益？</strong>
+    </p>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 3 -->
+  <!-- ===================================================================== -->
+  <section class="chapter" id="ch3">
+    <div class="chapter-header">
+      <span class="chapter-num">CHAPTER 03</span>
+      <h2>算子性能物理标尺——MFU、MBU 与业界标杆参照</h2>
+    </div>
+
+    <h3>3.1 计算与访存利用率的核心定义与核算口径</h3>
+    <p>
+      单纯看算子绝对耗时（<code>op_us</code>）或步时占比（<code>op_us / step_us</code>）只能反映“谁耗时最长”，无法回答“<strong>它是否已经跑到了硬件物理极限</strong>”。例如，一个占比 25% 的矩阵乘算子若 <strong>Model FLOPs Utilization（模型算力利用率，MFU）</strong>已达 82%，其微调空间极小；而一个占比 12% 的算子若 MFU 仅 22% 且 <strong>Memory Bandwidth Utilization（显存带宽利用率，MBU）</strong>仅 28%，则具备翻倍以上的提速潜力。因此必须引入两大物理效率标尺：
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>1. Model FLOPs Utilization（模型算力利用率，MFU）</h4>
+        <div class="formula-box">
+          <div class="formula-main">
+            <span>MFU =</span>
+            <div class="frac">
+              <span class="num">&Sigma;<sub>i</sub> (F<sub>i</sub> / P<sub>i</sub>)</span>
+              <span class="den">t</span>
+            </div>
+            <span>&times; 100%</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>有效矩阵运算量 F<sub>i</sub></strong>：仅统计有效算法逻辑所需的矩阵乘加运算（一次乘加计 2 FLOPs/OPS；在 INT8 等整型量化路径下亦对应 Model Operations Utilization），<strong>必须剔除无效 Padding 与稀疏未命中计算</strong>。</li>
+          <li><strong>单 Die 精度理论峰值 P<sub>i</sub></strong>：严格匹配算子实际执行的 Cube 计算精度（如 W8A8 路径采用单 Die INT8 TOPS 峰值，BF16/FP16 采用对应 TFLOPS 峰值，HF32 按同架构已证实精度比例折算）。</li>
+          <li><strong>设备实际耗时 t</strong>：<code>t = op_us &times; 10<sup>-6</sup> s</code>，取对齐样本窗内单 Die 单步有效设备执行均值。</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h4>2. Memory Bandwidth Utilization（显存带宽利用率，MBU）</h4>
+        <div class="formula-box">
+          <div class="formula-main">
+            <span>MBU =</span>
+            <div class="frac">
+              <span class="num">Q</span>
+              <span class="den">t &times; W</span>
+            </div>
+            <span>&times; 100%</span>
+          </div>
+        </div>
+        <ul>
+          <li><strong>单 Die 逻辑读写字节数 Q</strong>：按算子输入激活、权重、量化 Scale、输出张量、索引表及 KV/SSM 状态在全局显存（HBM/GM）上的逻辑读写边界累加：<code>shape &times; 字节宽度 &times; 逻辑读写次数</code>。</li>
+          <li><strong>单 Die HBM 理论峰值带宽 W</strong>：如 Ascend 910C（A3）单 Die 为 <code>1,600 GB/s</code>。</li>
+          <li><strong>片上复用与逻辑流量特性</strong>：由于片上缓存（L1/UB）复用与局部性差异，逻辑字节流量估算值可能略高于实际 HBM 物理搬运量（甚至出现 &gt;100% 的情况）。</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>3.2 Roofline 模型与硬件流水线瓶颈（Bound）归因</h3>
+    <p>
+      将算子的<strong>计算访存比（Arithmetic Intensity, AI = F / Q）</strong>与实测性能映射到硬件 Roofline 模型中，结合 Profiling 采集的硬件内部执行单元流水线活跃度，即可精确定位算子的物理瓶颈所在：
+    </p>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 920 350" role="img" aria-label="Roofline模型与40%-75%双阈值诊断象限图">
+        <!-- Axes -->
+        <rect x="75" y="25" width="540" height="275" fill="#0d1929" stroke="#294158"/>
+        <!-- Grid lines -->
+        <line x1="75" y1="90" x2="615" y2="90" stroke="#1c3147" stroke-dasharray="3 3"/>
+        <line x1="75" y1="155" x2="615" y2="155" stroke="#1c3147" stroke-dasharray="3 3"/>
+        <line x1="75" y1="220" x2="615" y2="220" stroke="#1c3147" stroke-dasharray="3 3"/>
+        <line x1="255" y1="25" x2="255" y2="300" stroke="#1c3147" stroke-dasharray="3 3"/>
+        <line x1="435" y1="25" x2="435" y2="300" stroke="#1c3147" stroke-dasharray="3 3"/>
+
+        <!-- 100% Hardware Roofline -->
+        <polyline points="85,290 295,55 605,55" fill="none" stroke="#67d7f4" stroke-width="3"/>
+        <text x="450" y="46" fill="#67d7f4" font-size="12" font-weight="700">100% 硬件物理峰值包络线 (Peak Roofline)</text>
+
+        <!-- 75% Target Line (Green) -->
+        <polyline points="85,295 295,112 605,112" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="7 4"/>
+        <text x="450" y="103" fill="#4ade80" font-size="11.5" font-weight="700">75% 标杆牵引目标线 (Target: &ge;75%)</text>
+
+        <!-- 40% Red Line -->
+        <polyline points="85,298 295,195 605,195" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="450" y="186" fill="#f87171" font-size="11.5" font-weight="700">40% 保底红线 (Redline: &lt;40% 优先攻关)</text>
+
+        <!-- Ridge Point -->
+        <line x1="295" y1="55" x2="295" y2="300" stroke="#638da9" stroke-width="1.2" stroke-dasharray="4 4"/>
+        <text x="295" y="316" fill="#9eb4ca" font-size="11" text-anchor="middle">硬件拐点 (AI* = P / W)</text>
+
+        <!-- Sample Operator Points -->
+        <!-- Green point -->
+        <circle cx="490" cy="82" r="7" fill="#4ade80" stroke="#09121e" stroke-width="2"/>
+        <text x="502" y="80" fill="#4ade80" font-size="11" font-weight="700">绿区算子 (MFU 81%)</text>
+        <text x="502" y="94" fill="#9eb4ca" font-size="10">接近物理极限</text>
+
+        <!-- Yellow point -->
+        <circle cx="215" cy="188" r="7" fill="#fbbf24" stroke="#09121e" stroke-width="2"/>
+        <text x="115" y="174" fill="#fbbf24" font-size="11" font-weight="700">黄区算子 (MBU 56%)</text>
+        <text x="115" y="188" fill="#9eb4ca" font-size="10">深度访存调优区</text>
+
+        <!-- Red point 1 (Compute side) -->
+        <circle cx="410" cy="245" r="8" fill="#f87171" stroke="#fff" stroke-width="1.5"/>
+        <text x="422" y="242" fill="#f87171" font-size="11.5" font-weight="700">红区 Top1 (MFU 24%)</text>
+        <text x="422" y="256" fill="#e2e8f0" font-size="10">Tiling失配 / Scalar阻塞</text>
+
+        <!-- Red point 2 (Memory side) -->
+        <circle cx="175" cy="265" r="8" fill="#f87171" stroke="#fff" stroke-width="1.5"/>
+        <text x="92" y="245" fill="#f87171" font-size="11.5" font-weight="700">红区 Top1 (MBU 21%)</text>
+        <text x="92" y="259" fill="#e2e8f0" font-size="10">离散索引 / 碎块搬运</text>
+
+        <!-- Axis Labels -->
+        <text x="345" y="338" fill="#eaf2fb" font-size="12.5" font-weight="700" text-anchor="middle">计算访存比 Arithmetic Intensity (F / Q, Ops/Byte) &rarr;</text>
+        <text x="24" y="165" fill="#eaf2fb" font-size="12.5" font-weight="700" text-anchor="middle" transform="rotate(-90 24 165)">实测有效性能 (TFLOPS / TOPS) &rarr;</text>
+        <text x="185" y="44" fill="#9eb4ca" font-size="11" text-anchor="middle">&larr; Memory-Bound 访存受限区</text>
+        <text x="445" y="72" fill="#9eb4ca" font-size="11" text-anchor="middle">Compute-Bound 计算受限区 &rarr;</text>
+
+        <!-- Right Panel: Pipeline Bound Rules -->
+        <rect x="635" y="25" width="265" height="275" rx="10" fill="#111f32" stroke="#294158"/>
+        <text x="652" y="50" fill="#67d7f4" font-size="13" font-weight="700">硬件流水线 Bound 判定算法</text>
+        <text x="652" y="74" fill="#e2e8f0" font-size="11.5">1. 统计各单元活跃度：</text>
+        <text x="662" y="92" fill="#9be7fb" font-family="monospace" font-size="11">Ratio = &Sigma;active_us / &Sigma;kernel_us</text>
+        <text x="652" y="116" fill="#e2e8f0" font-size="11.5">2. 参与评估的七大执行单元：</text>
+        <text x="662" y="134" fill="#9eb4ca" font-size="11">Cube · Vector · MTE1 · MTE2</text>
+        <text x="662" y="150" fill="#9eb4ca" font-size="11">MTE3 · Scalar · Fixpipe</text>
+        <text x="652" y="176" fill="#e2e8f0" font-size="11.5">3. 归因标签命名规则：</text>
+        <text x="662" y="195" fill="#d0e0f0" font-size="11">&bull; 单项最高：直接标该单元名</text>
+        <text x="662" y="213" fill="#d0e0f0" font-size="11">&bull; 两项均 &ge; 90% 峰值：记 A / B</text>
+        <text x="662" y="231" fill="#d0e0f0" font-size="11">&bull; 三项及以上并列：记 Mixed</text>
+        <text x="662" y="249" fill="#fbbf24" font-size="11">&bull; 最高活跃度 &lt; 0.30：尾部加 ?</text>
+        <text x="662" y="266" fill="#fbbf24" font-size="10.5">  (提示内部同步等待/Launch空泡)</text>
+      </svg>
+      <figcaption>图 3-1：Roofline 算子利用率诊断象限（40% 红线 vs. 75% 牵引线）与硬件流水线 Bound 归因规则</figcaption>
+    </figure>
+
+    <h3>3.3 业界标杆参照：DeepSeek 开源昇腾算子剖析与实测数据</h3>
+    <p>
+      为何将 <strong>75%</strong> 设为可优化算子的核心牵引目标？以 DeepSeek 开源生态面向华为昇腾平台发布的代表性高性能算子库（<strong>DeepGEMM-Ascend</strong>、<strong>FlashMLA 昇腾版</strong>及跨设备通信库 <strong>DeepEP-Ascend</strong>）在昇腾 NPU 上的官方实测基准为物理参照标杆，可以看到软硬协同优化所能触及的工程极限：
+    </p>
+    <div class="grid-2">
+      <div class="card">
+        <h4>计算密集型标杆：DeepGEMM-Ascend（昇腾高性能矩阵乘库）</h4>
+        <p style="margin-bottom:8px;">
+          开源仓库：<a class="ext-link" href="https://github.com/deepseek-ai/DeepGEMM-Ascend" target="_blank" rel="noopener">https://github.com/deepseek-ai/DeepGEMM-Ascend</a>
+        </p>
+        <ul>
+          <li><strong>核心设计</strong>：针对昇腾达芬奇架构（AI Core / Cube 与片上 L1/L0 缓存层次）深度定制的稠密矩阵乘（Normal GEMM）与 MoE 分组矩阵乘（Grouped GEMM）内核，通过精细化 Tiling 切分、两级累加及片上搬运与计算流水线完全重叠，充分释放 Cube 单元吞吐。</li>
+          <li><strong>昇腾平台实测表现</strong>：
+            <ul>
+              <li>在昇腾平台上，BF16 稠密与分组矩阵乘硬件算力利用率（MFU）最高可达 <strong>99.8%</strong>，稳态下持续稳定跨越 <strong>75%～85%+</strong> 标杆线；</li>
+              <li>证明计算受限算子只要分块策略与指令发射充分，在昇腾架构上即可稳定跨越 75% 标杆门槛并逼近物理峰值。</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>访存与混合密集型标杆：FlashMLA（昇腾 NPU 适配版）</h4>
+        <p style="margin-bottom:8px;">
+          开源仓库：<a class="ext-link" href="https://github.com/deepseek-ai/FlashMLA" target="_blank" rel="noopener">https://github.com/deepseek-ai/FlashMLA</a>（配合跨设备通信库 <a class="ext-link" href="https://github.com/deepseek-ai/DeepEP-Ascend" target="_blank" rel="noopener">DeepEP-Ascend</a>）
+        </p>
+        <ul>
+          <li><strong>核心设计</strong>：针对昇腾 NPU 显存带宽与片上 UB/L1 缓存特性，通过潜在向量维度压缩、页表连续预取（Page-aligned Prefetch）、多级双缓冲（Double Buffering）流水线及 <code>fused norm+RoPE</code> 融合，消除随机小包访存气泡；配合 <code>DeepEP-Ascend</code> 优化 MoE 跨 Die 分发与聚合。</li>
+          <li><strong>昇腾平台实测表现</strong>：
+            <ul>
+              <li>在访存受限的 Decode 场景下，昇腾平台实测有效硬件/显存带宽利用率（MBU）高达 <strong>86.1%</strong>（同系列 <code>DeepEP-Ascend</code> 在 8～32 卡并行下的通信带宽利用率亦达硬件物理极限的 <strong>90%～95%</strong>）；</li>
+              <li>在计算密集的长序列 Prefill 场景下，实测算力可达 <strong>425 TFLOPS</strong>，对应有效 <strong>MFU 高达 98.5%</strong>。</li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 4 -->
+  <!-- ===================================================================== -->
+  <section class="chapter" id="ch4">
+    <div class="chapter-header">
+      <span class="chapter-num">CHAPTER 04</span>
+      <h2>自动化【算子扫描】方法与多维分析报告解读</h2>
+    </div>
+
+    <p>
+      为了在真实在线推理引擎（如 vLLM-Ascend）环境下低开销、可复现地获取全模型核心算子的利用率和负载扩展曲线，采用标准化的<strong>【算子扫描（operator-scan）】三阶段工作流</strong>，并融合模型前向架构框图进行跨层语义聚合。
+    </p>
+
+    <figure class="diagram">
+      <svg viewBox="0 0 920 220" role="img" aria-label="算子扫描三阶段标准化流水线架构图">
+        <!-- Stage 1 -->
+        <rect x="20" y="25" width="275" height="170" rx="12" fill="#132338" stroke="#37587d" stroke-width="1.5"/>
+        <rect x="20" y="25" width="275" height="34" rx="12" fill="#1b3756"/>
+        <text x="157" y="47" fill="#67d7f4" font-size="13" font-weight="700" text-anchor="middle">阶段一：受控环境与等价减层 (setup)</text>
+        <text x="36" y="80" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 异构层原型最小化减层映射</text>
+        <text x="46" y="98" fill="#9eb4ca" font-size="11">保留 KDA+Dense / 稀疏MLA+MoE /</text>
+        <text x="46" y="113" fill="#9eb4ca" font-size="11">KDA+MoE / MTP Draft 代表性原型</text>
+        <text x="36" y="136" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 逐字节权重与量化路径校验</text>
+        <text x="36" y="159" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 锁定硬件 SKU 与 CANN 峰值表</text>
+        <text x="36" y="182" fill="#4ade80" font-size="11">产出：等价减层权重 &amp; 硬件基准快照</text>
+
+        <!-- Arrow 1->2 -->
+        <polygon points="301,105 318,105 318,98 330,110 318,122 318,115 301,115" fill="#67d7f4"/>
+
+        <!-- Stage 2 -->
+        <rect x="334" y="25" width="275" height="170" rx="12" fill="#132338" stroke="#37587d" stroke-width="1.5"/>
+        <rect x="334" y="25" width="275" height="34" rx="12" fill="#1b3756"/>
+        <text x="471" y="47" fill="#67d7f4" font-size="13" font-weight="700" text-anchor="middle">阶段二：梯度负载与对齐采集 (sweep)</text>
+        <text x="350" y="80" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 双阶段梯度扫描点规划</text>
+        <text x="360" y="98" fill="#9eb4ca" font-size="11">P: 512, 1024(排序点), 2048, 4096 token/die</text>
+        <text x="360" y="113" fill="#9eb4ca" font-size="11">D: 1, 10(排序点), 20, ..., 上限 batch/die</text>
+        <text x="350" y="136" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 多 Rank 对齐主模型前向窗口</text>
+        <text x="360" y="153" fill="#9eb4ca" font-size="11">剔除预热/Host空图，每点 &ge;20 稳态步</text>
+        <text x="350" y="182" fill="#4ade80" font-size="11">产出：Aligned Trace &amp; Shape 摘要</text>
+
+        <!-- Arrow 2->3 -->
+        <polygon points="615,105 632,105 632,98 644,110 632,122 632,115 615,115" fill="#67d7f4"/>
+
+        <!-- Stage 3 -->
+        <rect x="648" y="25" width="252" height="170" rx="12" fill="#132338" stroke="#37587d" stroke-width="1.5"/>
+        <rect x="648" y="25" width="252" height="34" rx="12" fill="#1b3756"/>
+        <text x="774" y="47" fill="#67d7f4" font-size="13" font-weight="700" text-anchor="middle">阶段三：架构聚合与多维报告 (report)</text>
+        <text x="662" y="80" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 融合模型架构框图语义归类</text>
+        <text x="672" y="98" fill="#9eb4ca" font-size="11">设备 Kernel 映射为功能算子组</text>
+        <text x="662" y="122" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 冻结排序点 Top16 核心类别</text>
+        <text x="662" y="146" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 独立复算 MFU / MBU / Bound</text>
+        <text x="662" y="182" fill="#4ade80" font-size="11">产出：四维可视化分析报告</text>
+      </svg>
+      <figcaption>图 4-1：算子扫描（operator-scan）标准化三阶段流水线数据流</figcaption>
+    </figure>
+
+    <h3>4.1 三阶段扫描流水线核心技术规范</h3>
+
+    <h4>阶段一：受控环境与等价减层建模（setup）</h4>
+    <p>
+      完整大模型（数十至上百层）直接开启全量设备 Profiling 会产生庞大的 Trace 体积与显著采集耗时。方法要求依据模型结构配置，仅保留覆盖所有异构执行路径的最少原型层，并重新生成独立的等价减层权重与配置元数据。
+    </p>
+    <p>
+      <strong>以 <code>GLM-5.3-Flash</code>（<code>GLM-5.3-Flash-W8A8-1010-V1</code>）减层配置为例</strong>：原始模型共包含 45 个主干层（原层号 <code>0～44</code>）与 1 个投机草稿层（原层号 <code>45</code>），混合了线性注意力（KDA）、稀疏多头潜在注意力（Sparse MLA / SFA）、稠密前馈（Dense FFN）与专家混合（MoE）四种结构。通过采用<strong>“3 个主层 + 1 个 MTP 层”</strong>最小等价减层映射（共保留 8,275 个权重张量并逐字节核验），即可完整覆盖全部异构计算与通信路径：
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 14%;">原层号</th>
+            <th style="width: 14%;">减层新层号</th>
+            <th style="width: 26%;">保留层结构原型</th>
+            <th style="width: 46%;">覆盖的关键算子与执行路径职责</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>原层 0</code></td>
+            <td><code>新层 0</code></td>
+            <td><strong>KDA + Dense FFN</strong></td>
+            <td>覆盖首层线性注意力（KDA 分块准备、状态更新 <code>ChunkFwdH</code>、ReplaySSM）与稠密前馈网络路径。</td>
+          </tr>
+          <tr>
+            <td><code>原层 3</code></td>
+            <td><code>新层 1</code></td>
+            <td><strong>稀疏 MLA + MoE</strong></td>
+            <td>覆盖稀疏注意力聚合（<code>KvQuantSparseFlashAttentionVllm</code>）、KeyPool 索引构建及路由/共享专家路径。</td>
+          </tr>
+          <tr>
+            <td><code>原层 4</code></td>
+            <td><code>新层 2</code></td>
+            <td><strong>KDA + MoE</strong></td>
+            <td>覆盖同一主层内线性注意力（KDA）与专家混合（<code>MegaMoe</code> 通信计算融合、mHC 残差聚合）的完整交互路径。</td>
+          </tr>
+          <tr>
+            <td><code>原层 45</code></td>
+            <td><code>新层 3</code></td>
+            <td><strong>MTP Draft</strong></td>
+            <td>保留 <code>deepseek_mtp</code>（MTP5）投机推理草稿层所需的全部权重、旋转位置编码与缓存状态交接。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ul>
+      <li><strong>配置快照与硬件峰值锁定</strong>：记录实际生效的镜像摘要、vLLM / CANN 版本、<code>DP1 / TP1 / PCP16 / EP16</code> 拓扑，并锁定实际机器 SKU（如 <code>Ascend910_9392（A3）</code>）单 Die HBM 带宽（<code>1,600 GB/s</code>）与各精度 Cube 理论峰值（INT8 <code>560 TOPS</code>、BF16/FP16 <code>280 TFLOPS</code>、HF32 <code>140 TFLOPS</code>），作为后续利用率复算的唯一基准。</li>
+    </ul>
+
+    <h4>阶段二：多负载梯度扫描与设备级对齐采集（replay-sweep）</h4>
+    <ul>
+      <li><strong>梯度扫描点与排序点锚定</strong>：
+        <ul>
+          <li><strong>纯 Prefill 阶段</strong>：以每 Die 每步在上下文并行（PCP）分发后实际处理的<strong>有效新增 Token 数（<code>token/die</code>）</strong>为横轴，按 <code>512, 1024, 2048, 4096...</code> 倍增扫描直至调度上限，固定 <code>1,024 token/die</code> 作为全局排序基准点；构造确定性冷请求避免意外 Prefix Cache 命中导致算力失真。</li>
+          <li><strong>纯 Decode 阶段</strong>：以单 Die 在纯 D 步上的<strong>活跃序列数（<code>batch/die</code>）</strong>为横轴，按 <code>1, 10, 20...</code> 递增扫描直至实测容量上限，固定 <code>10 batch/die</code> 为全局排序基准点；考虑投机解码（如 MTP5）满 Draft 验证长度 <code>q = 1 + num_speculative_tokens</code>，名义 Batch 上限需校验 <code>min(max_num_seqs, floor(max_num_batched_tokens / q))</code>，并确保采样窗口内无 Prefill Token 混入。</li>
+        </ul>
+      </li>
+      <li><strong>多 Rank 对齐与主模型窗口定义</strong>：以对齐时间线上每个 Rank 属于减层主模型 Forward 的首个至末个设备事件跨度定义 <code>step_us</code>（包含算子间间隙，排除 Host 准备与独立的后处理）；D 侧主模型 Verify 计入主窗口，MTP Draft 独立 Forward 单列台账。对于 EP 组内匹配的融合 Dispatch/Combine 通信算子，取组内参与 Rank 最短有效 Kernel 时长剔除长尾等待失真。</li>
+    </ul>
+
+    <h4>阶段三：跨层语义聚合与架构框图融合（report）</h4>
+    <p>
+      底层 Profiler 导出的原始设备算子（Device Kernel）往往碎片化且跨层重复。本阶段借鉴<strong>模型算子架构框图分析法</strong>，依据调用栈、张量流向与模型结构位置，将设备 Kernel 语义归类为最多 <strong>16 个冻结功能算子组（Top 16）</strong>。
+    </p>
+    <p>
+      <strong>以 <code>GLM-5.3-Flash</code> 纯 Prefill 扫描报告（<code>prefill.html</code>，排序点 <code>1,024 token/die</code>）的实际分类情况为例</strong>，全部设备内核被精准归并为四大功能子系统共 16 类算子：
+    </p>
+    <ul>
+      <li><strong>1. 通算融合与跨 Die 集合通信子系统（3 类，排序点合计占比 50.04%）</strong>：
+        <ul>
+          <li><code>#1 AllGather 集合通信</code>（归并 <code>allgatherAicpuKernel</code>、<code>hcom_allGather_</code>）：<code>18,211.06 &mu;s</code>（<strong>22.80%</strong>），承担 PCP16/EP 跨 Die 激活全收集；</li>
+          <li><code>#2 路由专家通信与 GMM 融合</code>（归并 <code>MegaMoe</code>）：<code>16,894.22 &mu;s</code>（<strong>21.15%</strong>），将 MoE Dispatch/Combine 通信与专家分组矩阵乘融合统计；</li>
+          <li><code>#3 ReduceScatter 集合通信</code>（归并 <code>hcom_reduceScatter_</code>、<code>reduce_scatterAicpuKernel</code>）：<code>4,861.12 &mu;s</code>（<strong>6.09%</strong>），在 <code>4,096 token/die</code> 点升至 <code>70,535.29 &mu;s</code>（<strong>44.80%</strong>）。</li>
+        </ul>
+      </li>
+      <li><strong>2. 线性注意力（KDA）子系统（4 类，排序点合计占比 9.00%）</strong>：
+        <ul>
+          <li><code>#4 KDA 分块状态更新</code>（<code>ChunkFwdH</code>）：<code>4,168.97 &mu;s</code>（<strong>5.22%</strong>）；</li>
+          <li><code>#6 KDA Q/K/V 与门控合并投影</code>（<code>MatMulV3</code>）：<code>1,831.33 &mu;s</code>（<strong>2.29%</strong>）；</li>
+          <li><code>#10 KDA 分块内积与准备</code>（<code>ChunkKdaFwdPrepare</code>）：<code>766.46 &mu;s</code>（<strong>0.96%</strong>）；</li>
+          <li><code>#15 KDA 输出投影</code>（归并 <code>MatMulV2</code>、<code>MatMulV3</code>）：<code>423.14 &mu;s</code>（<strong>0.53%</strong>）。</li>
+        </ul>
+      </li>
+      <li><strong>3. 稀疏注意力（Sparse MLA）与索引子系统（5 类，排序点合计占比 8.71%）</strong>：
+        <ul>
+          <li><code>#5 稀疏注意力聚合</code>（<code>KvQuantSparseFlashAttentionVllm</code>）：<code>3,425.01 &mu;s</code>（<strong>4.29%</strong>）；</li>
+          <li><code>#7 索引读取</code>（归并 <code>GatherV2</code>、<code>GatherV3</code>）：<code>1,050.39 &mu;s</code>（<strong>1.32%</strong>）；</li>
+          <li><code>#8 张量索引</code>（<code>Index</code>）：<code>878.11 &mu;s</code>（<strong>1.10%</strong>）；</li>
+          <li><code>#9 稀疏索引 Key Pool 构建</code>（归并 <code>KeyPool</code>、<code>_build_keypool_metadata_kernel</code>）：<code>778.26 &mu;s</code>（<strong>0.97%</strong>）；</li>
+          <li><code>#12 掩码生成或应用</code>（<code>MaskedFill</code>，<code>634.99 &mu;s</code> / <strong>0.80%</strong>）与 <code>#16 MLA 输出投影</code>（<code>QuantBatchMatmulV3</code>，<code>421.50 &mu;s</code> / <strong>0.53%</strong>）。</li>
+        </ul>
+      </li>
+      <li><strong>4. 超连接（mHC）与归一化子系统（3 类，排序点合计占比 2.11%）</strong>：
+        <ul>
+          <li><code>#11 mHC 子层输入聚合</code>（<code>HcPre</code>）：<code>649.62 &mu;s</code>（<strong>0.81%</strong>）；</li>
+          <li><code>#13 mHC 子层输出与残差融合</code>（<code>HcPost</code>）：<code>548.49 &mu;s</code>（<strong>0.69%</strong>）；</li>
+          <li><code>#14 归一化</code>（归并 <code>LayerNormV3</code>、<code>RmsNorm</code>、<code>layer_norm_gated_fwd_kernel</code>）：<code>486.01 &mu;s</code>（<strong>0.61%</strong>）。</li>
+        </ul>
+      </li>
+    </ul>
+
+    <div class="callout success">
+      <div class="callout-title">算子语义归类的两条核心工程准绳（来自 prefill.html 实践）</div>
+      ① <strong>同核异责拆分</strong>：底层名称相同的设备内核若承担不同模型职责，必须按数据流边界拆分为独立类别，例如 <code>MatMulV3</code> 按职责分别计入 <code>#6 KDA Q/K/V 与门控合并投影</code> 与 <code>#15 KDA 输出投影</code>，避免混淆各自的 MFU 与 shape 特征；<br>
+      ② <strong>异核同责归并</strong>：共同完成同一功能职责的多精度或门控内核合并为一类并保留原始算子清单，例如 <code>LayerNormV3</code>、<code>RmsNorm</code> 与 <code>layer_norm_gated_fwd_kernel</code> 统一归入 <code>#14 归一化</code>，确保在全扫描点位上口径一致、排名冻结。
+    </div>
+
+    <h3>4.2 扫描输出报告的四大核心视图解读指南</h3>
+    <div class="grid-2">
+      <div class="card">
+        <h4>视图 1：运行配置与度量口径视图</h4>
+        <p>用于<strong>可复算性核验</strong>。重点核查三项内容：① 机器 SKU 与单 Die 峰值参数表是否与实测精度匹配；② 减层映射表是否覆盖全部异构层；③ <code>DP/TP/PCP/EP</code> 与图模式（Eager / NPU Graph）参数是否与目标生产配置一致。</p>
+      </div>
+      <div class="card">
+        <h4>视图 2：全局扫描汇总矩阵（Summary Table）</h4>
+        <p>按排序点耗时降序排列 Top16 算子组。每个单元格同时呈现 <code>耗时 (μs/die/forward)</code>、<code>步时占比 (%)</code>、<code>MBU</code>、<code>MFU</code> 及 <code>Bound</code>。重点关注<strong>排序点及高负载拐点处占比高、且 MFU/MBU 双低</strong>的单元格。</p>
+      </div>
+      <div class="card">
+        <h4>视图 3：负载扩展耗时曲线（Scaling Curves）</h4>
+        <p>观察单算子耗时随 <code>token/die</code> 或 <code>batch/die</code> 增长的斜率形态：<strong>水平平坦段</strong>揭示固定 Launch/同步开销主导；<strong>平滑线性上升段</strong>反映健康的算力/带宽扩展；<strong>陡峭非线性上扬拐点</strong>往往暴露专家负载不均、Cache 溢出或通信拥塞。</p>
+      </div>
+      <div class="card">
+        <h4>视图 4：矩阵 Shape 与计算证据链（Evidence）</h4>
+        <p>定位根因的直接依据。下钻查看实际捕获的张量维度 <code>(M, N, K)</code>、数据类型、内存排布格式（如原生 <code>ND</code> vs. 亲和格式 <code>FRACTAL_NZ</code>）以及 <code>F / Q</code> 推导算式，核实是否存在非对齐 Padding 或隐式格式转换开销。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- CHAPTER 5 -->
+  <!-- ===================================================================== -->
+  <section class="chapter" id="ch5">
+    <div class="chapter-header">
+      <span class="chapter-num">CHAPTER 05</span>
+      <h2>Top 可优化算子识别与“40%–75%”双目标牵引方法</h2>
+    </div>
+
+    <h3>5.1 四步漏斗式 Top 算子筛选流程</h3>
+    <p>
+      面对扫描报告输出的多维数据，工程团队按以下四步标准化流程筛选出最终立项攻关的 Top 可优化算子列表：
+    </p>
+
+    <details open>
+      <summary>第一步：帕累托耗时筛选（抓大放小，锁定头部 80% 步时）</summary>
+      <div class="details-body">
+        <p>
+          在基准排序点（P 侧 <code>1,024 token/die</code>，D 侧 <code>10 batch/die</code>）及业务核心目标负载点上，按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（通常集中在 Top 5 ～ Top 8 类算子）。步时占比低于 2% 的长尾算子即便优化 50%，对端到端加速贡献亦不足 1%，不列入首轮 Kernel 攻坚范围。
+        </p>
+      </div>
+    </details>
+
+    <details open>
+      <summary>第二步：算子物理性质三分类隔离（避免错用标尺）</summary>
+      <div class="details-body">
+        <p>在应用 MFU/MBU 阈值前，必须按算子物理执行特征将其划分为三类，分别采用匹配的评估准则：</p>
+        <ul>
+          <li><strong>A 类 · 纯计算 / 纯访存算子</strong>（如独立 GEMM、Attention 打分、Norm/RoPE/SSM 状态更新）：<strong>直接适用 MFU 与 MBU 双指标评估</strong>。</li>
+          <li><strong>B 类 · 通算融合算子</strong>（如 MoE <code>MC2</code> / <code>MegaMoe</code> 融合 Dispatch/Combine + GroupedMatmul）：其设备耗时同时包含片间通信等待与本地计算/访存。必须先剥离跨 Die 通信等待时间（或按 EP 组最快 Rank 净耗时校准），再评估本地矩阵计算与权重读取效率。</li>
+          <li><strong>C 类 · 纯集合通信算子</strong>（如独立 <code>AllGather</code>、<code>ReduceScatter</code>、<code>AllToAll</code>）：矩阵 MFU 与 HBM MBU 均不适用，应转向核查<strong>互联链路有效带宽利用率（实测带宽 / HCCS 标称带宽）</strong>及是否可通过计算-通信重叠（Overlap）隐藏。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details open>
+      <summary>第三步：“40% 保底、75% 牵引”双阈值诊断矩阵</summary>
+      <div class="details-body">
+        <p>对于 A 类及剥离通信后的 B 类核心算子，计算其双指标最大值 <code>U<sub>max</sub> = max(MFU, MBU)</code>，将其划入三大诊断区间：</p>
+        <div class="grid-3">
+          <div class="card zone-red">
+            <span class="tag red">红区 · Top 1 优先攻关</span>
+            <h4>U<sub>max</sub> &lt; 40%（保底红线以下）</h4>
+            <p><strong>诊断结论</strong>：算力与显存带宽均远未打满，存在严重的结构性瓶颈（如 Tiling 切分失配、非连续离散索引访存、Scalar 地址计算阻塞或频繁核内同步）。</p>
+            <p style="margin-bottom:0;"><strong>行动策略</strong>：列为最高优先级可优化算子，设定<strong>首轮突破 40% 保底线、中期冲击 75%</strong> 的改造目标。</p>
+          </div>
+          <div class="card zone-warn">
+            <span class="tag warn">黄区 · 深度调优区</span>
+            <h4>40% &le; U<sub>max</sub> &lt; 75%（进阶区间）</h4>
+            <p><strong>诊断结论</strong>：具备基本的硬件亲和性，但尚未达到标杆效率，通常受限于流水线双缓冲未完全掩盖、局部寄存器/L1 溢出或内存格式转换损耗。</p>
+            <p style="margin-bottom:0;"><strong>行动策略</strong>：针对步时占比 &ge; 10% 的头部算子开展深度调优，以 <strong>75% 为明确工程牵引目标</strong>。</p>
+          </div>
+          <div class="card zone-green">
+            <span class="tag green">绿区 · 物理极限区</span>
+            <h4>U<sub>max</sub> &ge; 75%（对齐标杆）</h4>
+            <p><strong>诊断结论</strong>：已接近硬件 Roofline 物理极限（对齐 DeepSeek 开源极致算子水平），指令发射与数据搬运高度平衡。</p>
+            <p style="margin-bottom:0;"><strong>行动策略</strong>：停止单算子微调（投入产出比急剧下降），转向<strong>跨算子大融合、低比特量化（FP8/INT4）或算法稀疏化</strong>减少总工作量 F/Q。</p>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>第四步：Bound 特征与 Kernel 改造手段标准化映射表</summary>
+      <div class="details-body">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 18%;">Profiling Bound 特征</th>
+                <th style="width: 28%;">典型硬件根因剖析</th>
+                <th style="width: 54%;">标准化工程优化手段（Actionable Fixes）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag red">Scalar Bound</span></td>
+                <td>循环控制、动态 Shape 偏移推导、MoE 专家索引/页表寻址指令过重，导致 AIC/AIV 算力单元等米下锅。</td>
+                <td>① 将索引与偏移计算前置至 Host 或向量批量预处理；② 合并嵌套循环并展开内层步长；③ 利用静态 Shape / Graph Bucket 固化分块参数。</td>
+              </tr>
+              <tr>
+                <td><span class="tag warn">MTE2 / MTE3 Bound</span><br><span style="font-size:12px; color:var(--muted);">且 MBU &lt; 40%</span></td>
+                <td>HBM 物理带宽未打满却显示搬运受限，典型原因为小粒度非连续随机读、跨步访存未对齐或频繁写入全局内存（GM）。</td>
+                <td>① 重排 KV Cache / 专家权重布局为连续块对齐（如 <code>FRACTAL_NZ</code>）；② 增大片上 L1/UB 每次突发传输（Burst）长度；③ 融合相邻算子消除中间张量落 GM。</td>
+              </tr>
+              <tr>
+                <td><span class="tag warn">Vector Bound</span></td>
+                <td>Softmax、RoPE、RMSNorm 或逐元素激活函数占用大量 AIV 周期，未能与 Cube 矩阵乘并行掩盖。</td>
+                <td>① 启用 Cube + Vector 异步流水线并行（将后处理融合进矩阵乘尾部 Epilogue）；② 使用高精度快速近似指令替代高开销超越函数。</td>
+              </tr>
+              <tr>
+                <td><span class="tag cyan">Cube Bound</span><br><span style="font-size:12px; color:var(--muted);">且 MFU &lt; 40%</span></td>
+                <td>矩阵乘分块（M0/N0/K0）与硬件分形尺寸不匹配，或尾块 Padding 比例过高导致有效算力空转。</td>
+                <td>① 调整 Tiling 策略优先填满 L0A/L0B 缓存；② 对动态 MoE 分组路由按专家负载重排并启用可变分块（Dynamic Tiling）；③ 消除冗余格式转换。</td>
+              </tr>
+              <tr>
+                <td><span class="tag red">Bound? (&lt;30% 活跃)</span></td>
+                <td>所有流水线单元活跃度均低于 30%，说明算子内部存在严重的核间同步等待、原子锁竞争或通信阻塞。</td>
+                <td>① 排查核内全局同步屏障（SyncAll）与原子累加冲突；② 拆解通信与计算边界，采用细粒度流水线（如细粒度 MC2）掩盖通信延迟。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <h3>5.2 单算子优化收益与端到端目标测算（阿姆达尔定律决策模型）</h3>
+    <p>
+      识别出红区与黄区候选算子后，最终的研发排期必须依据<strong>端到端步时缩减贡献度</strong>进行量化排序。根据阿姆达尔定律（Amdahl's Law），当某一核心算子（当前步时占比为 <code>S<sub>op</sub> = T<sub>op</sub> / T<sub>step</sub></code>）的瓶颈利用率从当前值 <code>U<sub>curr</sub></code> 提升至目标值 <code>U<sub>target</sub></code>（如 40% 保底或 75% 牵引）时，其理论耗时缩减量与端到端步时加速贡献为：
+    </p>
+
+    <div class="formula-box">
+      <div class="formula-main">
+        <span>算子绝对耗时缩减：</span>
+        <span>&Delta;T<sub>op</sub> = T<sub>op</sub> &times;</span>
+        <span>( 1 &minus;</span>
+        <div class="frac"><span class="num">U<sub>curr</sub></span><span class="den">U<sub>target</sub></span></div>
+        <span>)</span>
+        <span style="margin-left: 18px;">端到端步时缩减率：</span>
+        <span>&Delta;T<sub>step</sub>% = S<sub>op</sub> &times;</span>
+        <span>( 1 &minus;</span>
+        <div class="frac"><span class="num">U<sub>curr</sub></span><span class="den">U<sub>target</sub></span></div>
+        <span>) &times; 100%</span>
+      </div>
+      <div class="formula-note">
+        <strong>综合优先级得分（Priority Score）</strong>：综合考虑“优化确定性（红区高于黄区）”与“端到端增益（&Delta;T<sub>step</sub>%）”，优先立项攻关 <strong>U<sub>curr</sub> &lt; 40% 且 &Delta;T<sub>step</sub>% 最大</strong>的算子组合，确保累计缩减量足以支撑端到端单 Die 吞吐/时延达成相对 H20 的 <strong>X 倍目标</strong>。
+      </div>
+    </div>
+
+    <!-- Interactive Calculator -->
+    <div class="calc-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <strong style="color:var(--accent); font-size:14.5px;">交互式测算工具：单算子优化端到端收益评估器</strong>
+        <span style="font-size:12px; color:var(--muted);">调整下方参数，实时预览单算子提效对整步时延的拉动作用</span>
+      </div>
+      <div class="calc-grid">
+        <div class="calc-field">
+          <label for="in-share">算子当前步时占比 S<sub>op</sub> (%)</label>
+          <input id="in-share" type="number" min="1" max="100" step="1" value="22">
+        </div>
+        <div class="calc-field">
+          <label for="in-ucurr">当前瓶颈利用率 U<sub>curr</sub> (%)</label>
+          <input id="in-ucurr" type="number" min="1" max="99" step="1" value="25">
+        </div>
+        <div class="calc-field">
+          <label for="in-utarget">目标牵引利用率 U<sub>target</sub> (%)</label>
+          <input id="in-utarget" type="number" min="5" max="95" step="1" value="75">
+        </div>
+        <div class="calc-field">
+          <label for="in-base-x">优化前相对 H20 基准倍率</label>
+          <input id="in-base-x" type="number" min="0.1" max="10" step="0.05" value="1.15">
+        </div>
+      </div>
+      <div class="calc-results">
+        <div class="calc-res-item">
+          <div class="r-lbl">该算子自身耗时降幅</div>
+          <div class="r-val" id="out-op-red">66.7%</div>
+        </div>
+        <div class="calc-res-item">
+          <div class="r-lbl">端到端单步总耗时缩减 (&Delta;T<sub>step</sub>%)</div>
+          <div class="r-val" id="out-step-red">14.7%</div>
+        </div>
+        <div class="calc-res-item">
+          <div class="r-lbl">优化后预估相对 H20 新倍率</div>
+          <div class="r-val" id="out-new-x" style="color:var(--accent);">1.35&times;</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>大模型推理性能优化工程方法指导 · 标准化算子识别与物理标尺规范</span>
+    <span>适用范围：PD 分离 / 混合注意力 / MoE 架构推理引擎算子瓶颈诊断</span>
+  </footer>
+
+</div>
+
+<script>
+  (function () {
+    const backLink = document.getElementById('back-link');
+    backLink.addEventListener('click', function (event) {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        event.preventDefault();
+        history.back();
+      }
+    });
+
+    const shareEl = document.getElementById('in-share');
+    const uCurrEl = document.getElementById('in-ucurr');
+    const uTgtEl = document.getElementById('in-utarget');
+    const baseXEl = document.getElementById('in-base-x');
+
+    const opRedEl = document.getElementById('out-op-red');
+    const stepRedEl = document.getElementById('out-step-red');
+    const newXEl = document.getElementById('out-new-x');
+
+    function updateCalc() {
+      const s = Math.max(0, Math.min(100, parseFloat(shareEl.value) || 0)) / 100;
+      const uCurr = Math.max(0.1, Math.min(99, parseFloat(uCurrEl.value) || 1));
+      const uTgt = Math.max(uCurr, Math.min(100, parseFloat(uTgtEl.value) || uCurr));
+      const baseX = Math.max(0.01, parseFloat(baseXEl.value) || 1);
+
+      const opReduction = 1 - (uCurr / uTgt);
+      const stepReduction = s * opReduction;
+      const newX = baseX / Math.max(0.05, (1 - stepReduction));
+
+      opRedEl.textContent = (opReduction * 100).toFixed(1) + '%';
+      stepRedEl.textContent = (stepReduction * 100).toFixed(1) + '%';
+      newXEl.textContent = newX.toFixed(2) + '×';
+    }
+
+    [shareEl, uCurrEl, uTgtEl, baseXEl].forEach(el => el.addEventListener('input', updateCalc));
+    updateCalc();
+  })();
+</script>
+</body>
+</html>
