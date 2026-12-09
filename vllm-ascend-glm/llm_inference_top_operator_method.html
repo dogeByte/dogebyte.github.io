@@ -1022,7 +1022,7 @@
     <ul>
       <li><strong>梯度扫描点与排序点锚定</strong>：
         <ul>
-          <li><strong>纯 Prefill 阶段</strong>：同时记录标称扫描点与 PCP 分发后实际处理的<strong>有效新增 Token 数（<code>token/die</code>）</strong>。本次标称扫描点为 <code>512 / 1,024 / 2,048 / 4,096</code>，PCP16 按全局 384 Token 倍数对齐后实际为 <code>504 / 1,008 / 2,040 / 4,080</code>；固定标称 <code>1,024</code>（实际 <code>1,008 token/die</code>）为 Top16 排序点，并在其他点保持算子集合及顺序不变，不按标称 Token 数缩放实测耗时。构造确定性冷请求，每请求使用独立 Cache Salt，核查 <code>cached_tokens = 0</code>，仅采集首个纯 Prefill Chunk 的主模型 Forward。</li>
+          <li><strong>纯 Prefill 阶段</strong>：同时记录标称扫描点与 PCP 分发后实际处理的<strong>有效新增 Token 数（<code>token/die</code>）</strong>。构造确定性冷请求，每请求使用独立 Cache Salt，核查 <code>cached_tokens = 0</code>，仅采集首个纯 Prefill Chunk 的主模型 Forward。</li>
           <li><strong>纯 Decode 阶段</strong>：以单 Die 在纯 D 步上的<strong>活跃序列数（<code>batch/die</code>）</strong>为横轴，按 <code>1, 10, 20...</code> 递增扫描直至实测容量上限，固定 <code>10 batch/die</code> 为全局排序基准点；考虑投机解码（如 MTP5）满 Draft 验证长度 <code>q = 1 + num_speculative_tokens</code>，名义 Batch 上限需校验 <code>min(max_num_seqs, floor(max_num_batched_tokens / q))</code>，并确保采样窗口内无 Prefill Token 混入。</li>
         </ul>
       </li>
@@ -1030,23 +1030,11 @@
     </ul>
 
 
-    <p><strong>本次 Prefill 扫描负载与主模型设备时间窗</strong>（单位：<code>&mu;s/die/forward</code>）：</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>标称 token/die</th><th>实际 token/die</th><th>平均设备时间窗 step_us</th></tr></thead>
-        <tbody>
-          <tr><td>512</td><td>504</td><td>24,862.88</td></tr>
-          <tr><td>1,024（排序点）</td><td>1,008</td><td>47,935.31</td></tr>
-          <tr><td>2,048</td><td>2,040</td><td>71,846.81</td></tr>
-          <tr><td>4,096</td><td>4,080</td><td>139,336.78</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>该时间窗来自 3 个减层主模型层（原始层 0 / 3 / 4，覆盖 KDA＋Dense、SFA＋MoE、KDA＋MoE），不包含独立 MTP Draft；Module Scope 与 Pipeline Profiling 会扰动测量，不能将此结果当作完整 45 层模型的端到端延迟。</p>
+    <p>本次扫描采用 3 个减层主模型层（原始层 0 / 3 / 4，覆盖 KDA＋Dense、SFA＋MoE、KDA＋MoE），不包含独立 MTP Draft；Module Scope 与 Pipeline Profiling 会扰动测量，不能将此结果当作完整 45 层模型的端到端延迟。</p>
 
     <h4>阶段三：按原始设备算子与功能位置分类（report）</h4>
     <p>依据调用栈、张量流向与模型结构位置，<strong>非纯通信算子按“唯一原始设备算子名＋功能职责”分类</strong>，同名异责分别统计；<strong>纯集合通信及其独立控制算子仅按唯一原始设备算子名跨功能累计</strong>，功能明细作为证据保留，不重复计入榜单。不同原始算子不合并，含计算的原生融合算子保留真实执行边界。本版从排序点全部候选重新选取耗时最高的 <strong>Top16</strong>，其余扫描点沿用冻结类别及顺序。</p>
-    <p><strong>以 <a href="glm53-flash-operator-scan/prefill.html#summary">GLM-5.3-Flash 最新纯 Prefill 扫描报告</a>为例</strong>，下表同步排序点与高负载点的冻结 Top16。耗时单位为 <code>&mu;s/die/forward</code>，占比为该类平均耗时除以对应点的平均设备时间窗；两档列头均为标称负载，实际分别为 <code>1,008</code> 与 <code>4,080 token/die</code>。</p>
+    <p><strong>以 <a href="glm53-flash-operator-scan/prefill.html#summary">GLM-5.3-Flash 最新纯 Prefill 扫描报告</a>为例</strong>，下表同步排序点与高负载点的冻结 Top16。耗时单位为 <code>&mu;s/die/forward</code>，占比为该类平均耗时除以对应点的平均设备时间窗。</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>排序</th><th>功能分类与原始设备算子</th><th>1,024 耗时</th><th>1,024 占比</th><th>4,096 耗时</th><th>4,096 占比</th></tr></thead>
