@@ -637,7 +637,7 @@
           </tr>
           <tr>
             <td><strong>计算核心规模</strong></td>
-            <td>单卡 <strong>48 个 AIC（Cube）/ 96 个 AIV（Vector）</strong>（每 Die 24 个 AIC / 48 个 AIV，按 CloudMatrix384 公开配置合计）</td>
+            <td>单卡 <strong>48 个 AIC（Cube）/ 96 个 AIV（Vector）</strong></td>
             <td>单芯片 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
           </tr>
           <tr>
@@ -646,34 +646,34 @@
             <td>单芯片 <strong>148 TFLOPS</strong>（Tensor Core）</td>
           </tr>
           <tr>
-            <td><strong>INT8 / FP8 稠密算力</strong></td>
+            <td><strong>INT8 稠密算力</strong></td>
             <td>单卡 <strong>1,120 TOPS</strong> INT8（2 &times; 560，为 H20 的 3.78&times;）</td>
-            <td>单芯片 <strong>296 TOPS</strong>（INT8）/ <strong>296 TFLOPS</strong>（FP8）</td>
+            <td>单芯片 <strong>296 TOPS</strong>（INT8）</td>
           </tr>
           <tr>
             <td><strong>FP32 非矩阵算力</strong></td>
-            <td><strong>24 TFLOPS</strong></td>
+            <td><strong>24 TFLOPS</strong>（2 &times; 12，为 H20 的 0.55&times;）</td>
             <td><strong>44 TFLOPS</strong></td>
           </tr>
           <tr>
             <td><strong>显存容量与类型</strong></td>
-            <td>单卡 <strong>128 GB</strong> HBM（2 &times; 64，为 H20 的 1.33&times;；两 Die 分属本地显存）</td>
-            <td>单芯片 <strong>96 GB</strong> HBM3（配备 60 MB L2 Cache）</td>
+            <td>单卡 <strong>128 GB</strong> HBM（2 &times; 64，为 H20 的 1.33&times;）</td>
+            <td>单芯片 <strong>96 GB</strong> HBM3</td>
           </tr>
           <tr>
             <td><strong>显存带宽</strong></td>
-            <td>单卡合计 <strong>3.2 TB/s</strong>（2 &times; 1.6，为 H20 的 0.80&times;；需两 Die 并行访问各自 HBM）</td>
+            <td>单卡合计 <strong>3.2 TB/s</strong>（2 &times; 1.6，为 H20 的 0.80&times;）</td>
             <td>单芯片 <strong>4.0 TB/s</strong></td>
           </tr>
           <tr>
             <td><strong>Die 间 / 超节点互联</strong></td>
-            <td>单卡含 <strong>2 Die</strong>；按现有每 Die 链路口径为 <strong>196 GB/s 单向 / 392 GB/s 双向</strong>。整卡有效对外带宽需核对实际链路与通信域，不能直接按 Die 数翻倍。</td>
-            <td>单芯片 <strong>450 GB/s 单向</strong>（双向 <strong>900 GB/s</strong> NVLink 4.0，限 8 卡 HGX 域内）</td>
+            <td><strong>196 GB/s 每Die单向</strong></td>
+            <td><strong>450 GB/s 芯片单向</strong></td>
           </tr>
           <tr>
             <td><strong>典型功耗（TDP）</strong></td>
-            <td>单卡约 <strong>310W～400W</strong>（沿用本指南配置假设，以实际 SKU 规格为准）</td>
-            <td>单芯片 <strong>400 W</strong>（SXM 形态）</td>
+            <td>单卡约 <strong>310W～400W</strong></td>
+            <td>单芯片 <strong>400 W</strong></td>
           </tr>
         </tbody>
       </table>
