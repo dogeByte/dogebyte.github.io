@@ -784,7 +784,7 @@
       <div class="callout-title">方法前置假设（Boundary Conditions）</div>
       本指导书假定<strong>阶段 1 至阶段 4 已基本完成并锁定基线</strong>：部署并行拓扑（如 P 侧 <code>PCP16&middot;DP1&middot;TP1</code>、D 侧 <code>DP16&middot;TP1&middot;QKV TP8</code>）已确定，SLA 约束下的最大并发 Batch 已探明，NPU Graph / 图编译已启用，Host 下发空泡与零散小算子已基本消除。此时，单步执行时间 <code>T<sub>step</sub></code> 高度收敛于若干<strong>核心大算子（Macro Operators）</strong>的耗时叠加。
       <p style="margin: 8px 0 0; font-size: 13.8px;">
-        <strong>实测收敛特征示例（以 GLM-5.3-Flash 纯 Prefill 扫描为例）</strong>：在<a href="glm53-flash-operator-scan/prefill.html#summary">最新扫描报告</a>的标称 <code>1,024 token/die</code> 排序点（实际 <code>1,008 token/die</code>），主模型设备时间窗为 <code>47,935.31 &mu;s/die/forward</code>，冻结前 6 类算子的耗时合计占该窗口的 <strong>69.45%</strong>：<strong>MoE 路由专家融合计算</strong>（<code>30.77%</code>）、<strong>词嵌入 AllGather 数据传输</strong>（<code>12.33%</code>）、<strong>KDA 分块状态递推</strong>（<code>9.55%</code>）、<strong>SFA INT8 KV 稀疏注意力</strong>（<code>8.37%</code>）、<strong>KDA 输入投影矩阵乘</strong>（<code>4.83%</code>）和 <strong>SFA AllGather 数据传输</strong>（<code>3.61%</code>）。在标称 <code>4,096 token/die</code> 高负载点（实际 <code>4,080 token/die</code>），设备时间窗为 <code>139,336.78 &mu;s/die/forward</code>，同一组算子的合计占比为 <strong>59.42%</strong>；其中词嵌入 AllGather 降至 <code>1.13%</code>，KDA 状态递推与 SFA 稀疏注意力分别升至 <code>13.77%</code> 和 <code>11.85%</code>。这说明瓶颈构成随负载变化，需在目标负载重新评估优先级；算子耗时可能重叠，上述占比不能直接视为端到端时延贡献。
+        <strong>实测收敛特征示例（以 GLM-5.3-Flash 纯 Prefill 扫描为例）</strong>：在<a href="glm53-flash-operator-scan/prefill.html#summary">最新扫描报告</a>的标称 <code>1,024 token/die</code> 排序点（实际 <code>1,008 token/die</code>），主模型设备时间窗为 <code>47,935.31 &mu;s/die/forward</code>，冻结前 6 类算子的耗时合计占该窗口的 <strong>78.15%</strong>：<strong>MoE 路由专家融合计算</strong>（<code>30.77%</code>）、<strong>AllGather 数据传输</strong>（<code>18.90%</code>）、<strong>KDA 分块状态递推</strong>（<code>9.55%</code>）、<strong>SFA INT8 KV 稀疏注意力</strong>（<code>8.37%</code>）、<strong>ReduceScatter 数据传输</strong>（<code>5.73%</code>）和 <strong>KDA 输入投影矩阵乘</strong>（<code>4.83%</code>）。在标称 <code>4,096 token/die</code> 高负载点（实际 <code>4,080 token/die</code>），设备时间窗为 <code>139,336.78 &mu;s/die/forward</code>，同一组算子的合计占比为 <strong>69.95%</strong>；排序点第 9 位的 <strong>ReduceScatter AICPU 控制</strong>从 <code>872.42 &mu;s</code>（<code>1.82%</code>）增至 <code>25,434.47 &mu;s</code>（<code>18.25%</code>），成为高负载下需重点核查的控制与同步开销。这说明瓶颈构成随负载变化，需结合目标负载与时间线重新评估优先级；算子耗时可能重叠，上述占比不能直接视为端到端时延贡献。
       </p>
     </div>
     <p>
@@ -1026,7 +1026,7 @@
           <li><strong>纯 Decode 阶段</strong>：以单 Die 在纯 D 步上的<strong>活跃序列数（<code>batch/die</code>）</strong>为横轴，按 <code>1, 10, 20...</code> 递增扫描直至实测容量上限，固定 <code>10 batch/die</code> 为全局排序基准点；考虑投机解码（如 MTP5）满 Draft 验证长度 <code>q = 1 + num_speculative_tokens</code>，名义 Batch 上限需校验 <code>min(max_num_seqs, floor(max_num_batched_tokens / q))</code>，并确保采样窗口内无 Prefill Token 混入。</li>
         </ul>
       </li>
-      <li><strong>多 Rank 对齐与主模型窗口定义</strong>：以对齐时间线上每个 Rank 属于减层主模型 Forward 的首个至末个设备事件跨度定义 <code>step_us</code>（包含设备事件间隙，排除 Host 准备、独立 Logits / 采样后处理、编译、空图与独立 MTP Forward）；D 侧主模型 Verify 计入主窗口，MTP Draft 单列台账。本次 P 侧每档连续采集 23 次，丢弃前 3 次，保留 <strong>20 Forward × 16 Rank = 320 个样本</strong>；先按每 Rank、每 Forward 累加同一“原始设备算子＋功能位置”的 Kernel 耗时，再对样本取算术平均。<code>MegaMoe</code> 保留融合 Kernel 的完整耗时及内部通算开销，不取 EP 组最短 Rank 耗时代替。</li>
+      <li><strong>多 Rank 对齐与主模型窗口定义</strong>：以对齐时间线上每个 Rank 属于减层主模型 Forward 的首个至末个设备事件跨度定义 <code>step_us</code>（包含设备事件间隙，排除 Host 准备、独立 Logits / 采样后处理、编译、空图与独立 MTP Forward）；D 侧主模型 Verify 计入主窗口，MTP Draft 单列台账。本次 P 侧每档连续采集 23 次，丢弃前 3 次，保留 <strong>20 Forward × 16 Rank = 320 个样本</strong>；先按每 Rank、每 Forward 累加对应类别的 Kernel 耗时，再对 320 个完整窗口取算术平均：非纯通信按“原始设备算子＋功能职责”分类，纯集合通信及其独立控制算子按同一原始设备算子名跨功能累计，单个窗口无调用时按零纳入；HCCL 镜像调用去重。<code>MegaMoe</code> 保留融合 Kernel 的完整耗时及内部通算开销，不取 EP 组最短 Rank 耗时代替。</li>
     </ul>
 
 
@@ -1045,37 +1045,37 @@
     <p>该时间窗来自 3 个减层主模型层（原始层 0 / 3 / 4，覆盖 KDA＋Dense、SFA＋MoE、KDA＋MoE），不包含独立 MTP Draft；Module Scope 与 Pipeline Profiling 会扰动测量，不能将此结果当作完整 45 层模型的端到端延迟。</p>
 
     <h4>阶段三：按原始设备算子与功能位置分类（report）</h4>
-    <p>依据调用栈、张量流向与模型结构位置，将同名设备算子的不同功能位置拆分统计；跨主模型层只汇总原始算子和功能位置均一致的实例，保留不同原始设备算子的独立身份。在排序点选取耗时最高的 <strong>Top16</strong>，随后冻结分类及顺序用于负载对照。</p>
+    <p>依据调用栈、张量流向与模型结构位置，<strong>非纯通信算子按“唯一原始设备算子名＋功能职责”分类</strong>，同名异责分别统计；<strong>纯集合通信及其独立控制算子仅按唯一原始设备算子名跨功能累计</strong>，功能明细作为证据保留，不重复计入榜单。不同原始算子不合并，含计算的原生融合算子保留真实执行边界。本版从排序点全部候选重新选取耗时最高的 <strong>Top16</strong>，其余扫描点沿用冻结类别及顺序。</p>
     <p><strong>以 <a href="glm53-flash-operator-scan/prefill.html#summary">GLM-5.3-Flash 最新纯 Prefill 扫描报告</a>为例</strong>，下表同步排序点与高负载点的冻结 Top16。耗时单位为 <code>&mu;s/die/forward</code>，占比为该类平均耗时除以对应点的平均设备时间窗；两档列头均为标称负载，实际分别为 <code>1,008</code> 与 <code>4,080 token/die</code>。</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>排序</th><th>功能分类与原始设备算子</th><th>1,024 耗时</th><th>1,024 占比</th><th>4,096 耗时</th><th>4,096 占比</th></tr></thead>
         <tbody>
-          <tr><td>1</td><td>MoE 路由专家融合计算<br><code>MegaMoe</code></td><td>14,748.22</td><td>30.77%</td><td>31,957.00</td><td>22.94%</td></tr>
-          <tr><td>2</td><td>词嵌入 AllGather 数据传输<br><code>hcom_allGather_</code></td><td>5,909.11</td><td>12.33%</td><td>1,571.32</td><td>1.13%</td></tr>
-          <tr><td>3</td><td>KDA 分块状态递推<br><code>ChunkFwdH</code></td><td>4,580.02</td><td>9.55%</td><td>19,183.49</td><td>13.77%</td></tr>
-          <tr><td>4</td><td>SFA INT8 KV 稀疏注意力<br><code>KvQuantSparseFlashAttentionVllm</code></td><td>4,010.91</td><td>8.37%</td><td>16,508.15</td><td>11.85%</td></tr>
-          <tr><td>5</td><td>KDA 输入投影矩阵乘<br><code>MatMulV3</code></td><td>2,313.09</td><td>4.83%</td><td>8,815.70</td><td>6.33%</td></tr>
-          <tr><td>6</td><td>SFA AllGather 数据传输<br><code>hcom_allGather_</code></td><td>1,729.36</td><td>3.61%</td><td>4,757.27</td><td>3.41%</td></tr>
-          <tr><td>7</td><td>KDA 输出投影 ReduceScatter 数据传输<br><code>hcom_reduceScatter_</code></td><td>1,705.78</td><td>3.56%</td><td>6,191.67</td><td>4.44%</td></tr>
-          <tr><td>8</td><td>KDA AllGather 数据传输<br><code>hcom_allGather_</code></td><td>1,423.63</td><td>2.97%</td><td>4,941.48</td><td>3.55%</td></tr>
-          <tr><td>9</td><td>词嵌入 ReduceScatter 数据传输<br><code>hcom_reduceScatter_</code></td><td>1,041.39</td><td>2.17%</td><td>3,528.81</td><td>2.53%</td></tr>
-          <tr><td>10</td><td>KDA 分块预处理<br><code>ChunkKdaFwdPrepare</code></td><td>949.78</td><td>1.98%</td><td>3,636.81</td><td>2.61%</td></tr>
-          <tr><td>11</td><td>SFA AllGather AICPU 控制<br><code>allgatherAicpuKernel</code></td><td>843.80</td><td>1.76%</td><td>3,975.81</td><td>2.85%</td></tr>
-          <tr><td>12</td><td>超连接前处理<br><code>HcPre</code></td><td>755.44</td><td>1.58%</td><td>2,666.78</td><td>1.91%</td></tr>
-          <tr><td>13</td><td>词嵌入词表索引读取<br><code>GatherV2</code></td><td>647.65</td><td>1.35%</td><td>2,611.22</td><td>1.87%</td></tr>
-          <tr><td>14</td><td>词嵌入分片掩码填充<br><code>MaskedFill</code></td><td>624.99</td><td>1.30%</td><td>2,521.57</td><td>1.81%</td></tr>
-          <tr><td>15</td><td>KDA AllGather AICPU 控制<br><code>allgatherAicpuKernel</code></td><td>601.04</td><td>1.25%</td><td>2,486.96</td><td>1.78%</td></tr>
-          <tr><td>16</td><td>超连接后处理<br><code>HcPost</code></td><td>587.36</td><td>1.23%</td><td>2,052.65</td><td>1.47%</td></tr>
+          <tr><td>1</td><td><a href="glm53-flash-operator-scan/prefill.html#op-1">MoE 路由专家融合计算</a><br><code>MegaMoe</code></td><td>14,748.22</td><td>30.77%</td><td>31,957.00</td><td>22.94%</td></tr>
+          <tr><td>2</td><td><a href="glm53-flash-operator-scan/prefill.html#op-2">AllGather 数据传输</a><br><code>hcom_allGather_</code></td><td>9,062.10</td><td>18.90%</td><td>11,270.07</td><td>8.09%</td></tr>
+          <tr><td>3</td><td><a href="glm53-flash-operator-scan/prefill.html#op-3">KDA 分块状态递推</a><br><code>ChunkFwdH</code></td><td>4,580.02</td><td>9.55%</td><td>19,183.49</td><td>13.77%</td></tr>
+          <tr><td>4</td><td><a href="glm53-flash-operator-scan/prefill.html#op-4">SFA INT8 KV 稀疏注意力</a><br><code>KvQuantSparseFlashAttentionVllm</code></td><td>4,010.91</td><td>8.37%</td><td>16,508.15</td><td>11.85%</td></tr>
+          <tr><td>5</td><td><a href="glm53-flash-operator-scan/prefill.html#op-5">ReduceScatter 数据传输</a><br><code>hcom_reduceScatter_</code></td><td>2,747.16</td><td>5.73%</td><td>9,731.08</td><td>6.98%</td></tr>
+          <tr><td>6</td><td><a href="glm53-flash-operator-scan/prefill.html#op-6">KDA 输入投影矩阵乘</a><br><code>MatMulV3</code></td><td>2,313.09</td><td>4.83%</td><td>8,815.70</td><td>6.33%</td></tr>
+          <tr><td>7</td><td><a href="glm53-flash-operator-scan/prefill.html#op-7">AllGather AICPU 控制</a><br><code>allgatherAicpuKernel</code></td><td>1,444.84</td><td>3.01%</td><td>6,462.77</td><td>4.64%</td></tr>
+          <tr><td>8</td><td><a href="glm53-flash-operator-scan/prefill.html#op-8">KDA 分块预处理</a><br><code>ChunkKdaFwdPrepare</code></td><td>949.78</td><td>1.98%</td><td>3,636.81</td><td>2.61%</td></tr>
+          <tr><td>9</td><td><a href="glm53-flash-operator-scan/prefill.html#op-9">ReduceScatter AICPU 控制</a><br><code>reduce_scatterAicpuKernel</code></td><td>872.42</td><td>1.82%</td><td>25,434.47</td><td>18.25%</td></tr>
+          <tr><td>10</td><td><a href="glm53-flash-operator-scan/prefill.html#op-10">超连接前处理</a><br><code>HcPre</code></td><td>755.44</td><td>1.58%</td><td>2,666.78</td><td>1.91%</td></tr>
+          <tr><td>11</td><td><a href="glm53-flash-operator-scan/prefill.html#op-11">词嵌入词表索引读取</a><br><code>GatherV2</code></td><td>647.65</td><td>1.35%</td><td>2,611.22</td><td>1.87%</td></tr>
+          <tr><td>12</td><td><a href="glm53-flash-operator-scan/prefill.html#op-12">词嵌入分片掩码填充</a><br><code>MaskedFill</code></td><td>624.99</td><td>1.30%</td><td>2,521.57</td><td>1.81%</td></tr>
+          <tr><td>13</td><td><a href="glm53-flash-operator-scan/prefill.html#op-13">超连接后处理</a><br><code>HcPost</code></td><td>587.36</td><td>1.23%</td><td>2,052.65</td><td>1.47%</td></tr>
+          <tr><td>14</td><td><a href="glm53-flash-operator-scan/prefill.html#op-14">KDA 并行行重排</a><br><code>Index</code></td><td>579.89</td><td>1.21%</td><td>2,331.66</td><td>1.67%</td></tr>
+          <tr><td>15</td><td><a href="glm53-flash-operator-scan/prefill.html#op-15">KDA 输出投影行重排</a><br><code>Index</code></td><td>571.26</td><td>1.19%</td><td>2,365.77</td><td>1.70%</td></tr>
+          <tr><td>16</td><td><a href="glm53-flash-operator-scan/prefill.html#op-16">KDA 输出投影矩阵乘</a><br><code>MatMulV3</code></td><td>568.32</td><td>1.19%</td><td>2,202.81</td><td>1.58%</td></tr>
         </tbody>
       </table>
     </div>
-    <p>上述冻结 Top16 的耗时合计占设备时间窗比例在排序点为 <strong>88.60%</strong>，在高负载点为 <strong>84.26%</strong>，并非全部设备算子。合计占比按未舍入耗时计算，可能与表内两位小数占比的累加略有差异。各 Kernel 存在重叠，耗时合计不等于可直接消除的墙钟时间；其余算子与设备事件间隙需结合完整时间线分析。</p>
+    <p>上述冻结 Top16 的耗时合计与设备时间窗之比在排序点为 <strong>94.01%</strong>，在高负载点为 <strong>107.47%</strong>。该比值按未舍入耗时计算，可能与表内两位小数占比的累加略有差异；设备任务可重叠，因此可以超过 100%，不能将其解释为互斥的步时构成或可直接消除的墙钟时间。第 16 类 <code>MatMulV3</code> 在标称 512 点为<strong>未触发</strong>，保留该状态，不以其他算子替代或补零展示。</p>
 
     <div class="callout success">
       <div class="callout-title">算子语义归类的两条核心工程准绳（来自 prefill.html 实践）</div>
-      ① <strong>同核异责拆分</strong>：例如 <code>hcom_allGather_</code> 分别计入 <code>#2 词嵌入</code>、<code>#6 SFA</code> 与 <code>#8 KDA</code> 数据传输，避免混淆通信位置、数据量和负载趋势；<br>
-      ② <strong>不同原始算子独立统计</strong>：AICPU 控制核与数据传输核分列，例如 <code>#11 SFA AllGather AICPU 控制</code> 与 <code>#6 SFA AllGather 数据传输</code>；<code>MegaMoe</code> 仅统计原生融合 Kernel，不并入独立启动的共享专家矩阵乘、路由、量化或 Add 算子。
+      ① <strong>按执行性质确定同名归类边界</strong>：非纯通信同核异责拆分，例如 <code>MatMulV3</code> 的 <code>#6 KDA 输入投影矩阵乘</code> 与 <code>#16 KDA 输出投影矩阵乘</code>；纯通信按同名跨功能累计，例如 <code>#2 AllGather 数据传输</code> 累加词嵌入、KDA 与 SFA 的 <code>hcom_allGather_</code> 调用；<br>
+      ② <strong>不同原始算子独立统计</strong>：数据传输与 AICPU 控制分列，例如 <code>#5 ReduceScatter 数据传输</code> 与 <code>#9 ReduceScatter AICPU 控制</code>；<code>MegaMoe</code> 仅统计原生融合 Kernel，不并入独立启动的共享专家矩阵乘、路由、量化或 Add 算子。
     </div>
 
     <h3>4.2 扫描输出报告的四大核心视图解读指南</h3>
@@ -1117,7 +1117,7 @@
       <summary>第一步：帕累托耗时筛选（抓大放小，锁定头部 80% 步时）</summary>
       <div class="details-body">
         <p>
-          在基准排序点（P 侧标称 <code>1,024</code>、实际 <code>1,008 token/die</code>，D 侧 <code>10 batch/die</code>）及业务核心目标负载点上，按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类仅占 69.45%，需扩展到前 10 类才超过 80%（80.13%）。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
+          在基准排序点（P 侧标称 <code>1,024</code>、实际 <code>1,008 token/die</code>，D 侧 <code>10 batch/die</code>）及业务核心目标负载点上，按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类合计为 78.15%，扩展到前 7 类后达到 81.16%；高负载下还需单独核查冻结排名第 9 位的 ReduceScatter AICPU 控制（18.25%）。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
         </p>
       </div>
     </details>
