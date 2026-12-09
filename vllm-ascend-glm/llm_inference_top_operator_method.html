@@ -701,7 +701,7 @@
           <strong>负载与瓶颈特征</strong>：高并发低时延流式生成稳态窗口（如 16K 上下文、1K 输出长度，D 实例采用 <code>DP16 &middot; TP1 &middot; QKV TP8</code> 并启用 <code>MTP5</code> 投机解码）。每轮前向每序列仅推进 <code>q = 6</code> 个验证 Token，算子呈现典型的<strong>访存密集（HBM 权重与 INT8 KV / BF16 SSM 状态读取）与小包通信敏感</strong>特征。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：A3 单卡两 Die 聚合 HBM 带宽为 <strong>3.2 TB/s</strong>（H20 的 80%），单 Die 算子仍受本地 1.6 TB/s 约束。在 <code>TPOT &le; 20ms</code> 下，应结合 <code>QKV TP8</code> 权重切分、投机解码接受率与高 MBU 优化，评估<strong>每卡吞吐倍率 X<sub>D</sub></strong>（如 1.6&times;，仅为待验证目标）。该倍率按与 X<sub>P</sub> 相同的每卡吞吐口径计算，不能由带宽比直接推出。
+          <strong>目标倍率推导</strong>：A3 单卡两 Die 聚合 HBM 带宽为 <strong>3.2 TB/s</strong>（H20 的 80%），单 Die 算子仍受本地 1.6 TB/s 约束。在 <code>TPOT &le; 20ms</code> 下，应结合 <code>QKV TP8</code> 权重切分、投机解码接受率与高 MBU 优化，评估<strong>每卡吞吐倍率 X<sub>D</sub></strong>（如 1.4&times;，仅为待验证目标）。该倍率按与 X<sub>P</sub> 相同的每卡吞吐口径计算，不能由带宽比直接推出。
         </p>
       </div>
     </div>
