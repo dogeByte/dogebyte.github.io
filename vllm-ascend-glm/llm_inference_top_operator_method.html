@@ -637,7 +637,7 @@
           </tr>
           <tr>
             <td><strong>计算核心规模</strong></td>
-            <td>单 Die <strong>24 个 AI Core</strong></td>
+            <td>单 Die <strong>24 个 AIC（Cube）/ 48 个 AIV（Vector）</strong>（CloudMatrix384 公开配置）</td>
             <td>单芯片 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
           </tr>
           <tr>
@@ -649,6 +649,11 @@
             <td><strong>INT8 / FP8 稠密算力</strong></td>
             <td>单 Die <strong>560 TOPS</strong> INT8（为 H20 的 1.89&times;）</td>
             <td>单芯片 <strong>296 TOPS</strong>（INT8）/ <strong>296 TFLOPS</strong>（FP8）</td>
+          </tr>
+          <tr>
+            <td><strong>FP32 非矩阵算力（Vector / CUDA Core）</strong></td>
+            <td>单 Die 峰值<strong>待核验</strong>；公开研究参考为 <strong>11.8 TFLOPS/Die</strong>（约 12，配置限制见下）</td>
+            <td>单 GPU <strong>44 TFLOPS</strong>（供应商标称 FP32；不采用 TF32 / Tensor Core 峰值）</td>
           </tr>
           <tr>
             <td><strong>显存容量与类型</strong></td>
@@ -674,9 +679,18 @@
       </table>
     </div>
 
+    <h4 id="fp32-vector-scope">FP32 Vector 算力口径与核验边界</h4>
+    <div class="card">
+      <p><strong>图中“910C 约 24 TFLOPS”不能直接用作本指南的单 Die Vector 峰值。</strong>公开研究 <a href="https://arxiv.org/html/2607.20120v1#S4" target="_blank" rel="noopener noreferrer">Ascend to Science，表 1</a>列出的 AXPY Vector FP32 峰值为 <strong>11.8 TFLOPS/Die</strong>；按该参考配置，双 Die 算术合计为 <code>2 &times; 11.8 = 23.6 &asymp; 24 TFLOPS</code>。这是封装聚合参考值，不代表单 Die 或单个算子可达到的吞吐。</p>
+      <p><strong>配置不能混用：</strong>上述研究每 Die 为 25 个 AI Core / 50 个 Vector Core，而 <a href="https://arxiv.org/html/2506.12708v2#S3.SS3.SSS1" target="_blank" rel="noopener noreferrer">CloudMatrix384 论文 §3.3.1</a>采用每 Die 24 个 AIC / 48 个 AIV。本指南所列核心数与后者一致，因此 11.8 仅保留为公开研究参考，<strong>不按核心数直接线性折算，也不作为当前部署的已确认分母</strong>。</p>
+      <p><strong>H20 的 44 TFLOPS</strong>来自 <a href="https://www.an-link.com/Se_d_gci_47_id_13.html" target="_blank" rel="noopener noreferrer">安联通 H20 产品规格页</a>单列的 FP32 指标，可作为非矩阵 FP32 标称参考；该页面是供应商资料，未视为 NVIDIA 原厂规格书或本机实测。它与 74 TFLOPS 的 TF32 Tensor Core 指标分列，不能互换。</p>
+      <p style="margin-bottom:0;"><strong>落地核验：</strong>记录实际 SKU、每逻辑设备的 AIV 数、运行频率、功耗模式和指令吞吐依据；理论峰值按 <code>P_vec = AIV 数 &times; 每 AIV 每周期 FP32 FLOPs &times; 频率（Hz）</code>计算。若指令吞吐以 FMA 条数给出，每条 FMA 计 2 FLOPs；向量指令的元素宽度或 repeat 长度不能直接当成每周期吞吐。另用纯 FP32 微基准记录可持续吞吐及测试条件，不能把微基准实测值写成理论峰值。缺少同配置峰值依据时，Vector 利用率填 <code>N/A</code>。资料核对日期：2026-12-09。</p>
+    </div>
+
     <h4>单 Die 硬件特性差异与推理瓶颈映射</h4>
     <ul>
       <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：在单 Die 视角下，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（280 TFLOPS / 560 TOPS）达到 H20 单芯片的 <strong>1.89&times;</strong>，在长序列 Prefill 或大 Batch 矩阵运算中具备显著的理论算力优势。</li>
+      <li><strong>Vector 算子单独评估</strong>：上述矩阵峰值倍率不能用于 RMSNorm、Softmax、RoPE、逐元素激活或归约。FP32 基础算术峰值只提供相应指令路径的计算上界，仍需结合 HBM / UB 搬运、归约依赖及特殊函数指令吞吐判断瓶颈；在 A3 同配置 Vector 峰值核验前，不据参考数值推导 A3 / H20 的 Vector 性能倍率。</li>
       <li><strong>访存密集型博弈（Memory-Bound 维度）</strong>：H20 单芯片具备 <strong>4.0 TB/s</strong> 的 HBM3 带宽与 96 GB 显存，而 A3 单 Die 带宽为 <strong>1.6 TB/s</strong>（H20 的 40%）、容量为 <strong>64 GB</strong>。因此在访存受限的 Decode 阶段，单 Die 必须依靠细粒度并行切分（如 <code>DP16 + QKV TP8</code>）摊薄单 Die 权重读取量，并最大化片上复用与 HBM 带宽利用率（MBU）来释放吞吐潜力。</li>
       <li><strong>超节点通信拓扑优势（Communication-Bound 维度）</strong>：虽然单 Die 196 GB/s 单向（392 GB/s 双向）链路带宽低于单颗 H20 NVLink，但 A3 支持最大 <strong>384 卡（768 Die）1:1 无收敛</strong>超节点全互联，突破了传统 8 卡域的规模上限，为大规模 MoE 专家并行（EP16+）与上下文并行（PCP16）提供了高扩展性的低延迟通信底座。</li>
     </ul>
@@ -843,6 +857,16 @@
           <li><strong>片上复用与逻辑流量特性</strong>：由于片上缓存（L1/UB）复用与局部性差异，逻辑字节流量估算值可能略高于实际 HBM 物理搬运量（甚至出现 &gt;100% 的情况）。</li>
         </ul>
       </div>
+    </div>
+
+    <div class="card">
+      <h4>纯 Vector 算子的补充指标：FP32 Vector 利用率</h4>
+      <p><code>U_vec = F_vec / (t &times; P_vec) &times; 100%</code>。<code>F_vec</code>为有效 FP32 基础算术 FLOPs，<code>t</code>为同一单 Die / 单 GPU 算子的设备执行秒数，<code>P_vec</code>为该设备同配置、同精度、同指令吞吐口径的非矩阵峰值（单位 FLOP/s；TFLOPS 需乘 <code>10^12</code>）。单次加法或乘法计 1 FLOP，FMA 计 2 FLOPs；AXPY 的 <code>y = a &times; x + y</code>按每元素 2 FLOPs 计。该指标与上面的 Cube 矩阵 MFU 分开报告。</p>
+      <ul>
+        <li><strong>分母先核验：</strong>参见 <a href="#fp32-vector-scope">§1.2 FP32 Vector 口径</a>。A3 单 Die 不采用约 24 TFLOPS 的双 Die 参考合计；配置峰值未确认时标记 <code>U_vec = N/A</code>，保留耗时、有效运算量和硬件流水线证据。</li>
+        <li><strong>特殊函数与归约：</strong><code>exp</code>、除法、<code>rsqrt</code>等不能统一按一次 FMA 计数，也不能仅用 FP32 FMA 峰值解释。应分别记录实际指令、精度、吞吐与依赖；归约按有效算法计数并结合流水线和同步开销分析。</li>
+        <li><strong>混合与融合算子：</strong>Cube、Vector、搬运可能重叠，应拆分工作量并结合时间线分析；各单元的理论时间不能未经依赖关系核对就相加。本文矩阵 MFU 的 40% / 75% 经验阈值不直接套用到 <code>U_vec</code>，低 Cube MFU 也不能单独证明 Vector Bound。</li>
+      </ul>
     </div>
 
     <h3>3.2 Roofline 模型与硬件流水线瓶颈（Bound）归因</h3>
@@ -1234,7 +1258,7 @@
               </tr>
               <tr>
                 <td><span class="tag warn">Vector Bound</span></td>
-                <td>Softmax、RoPE、RMSNorm 或逐元素激活函数占用大量 AIV 周期，未能与 Cube 矩阵乘并行掩盖。</td>
+                <td>以 Profiling 中 AIV 指令执行、流水线占用及等待依赖为证据，确认 Vector 计算位于关键路径；需排除搬运、同步与低并行度限制。不能仅凭 Softmax、RoPE、RMSNorm 名称或低 Cube MFU 判为 Vector Bound；特殊函数另核对指令吞吐。</td>
                 <td>① 启用 Cube + Vector 异步流水线并行（将后处理融合进矩阵乘尾部 Epilogue）；② 使用高精度快速近似指令替代高开销超越函数。</td>
               </tr>
               <tr>
