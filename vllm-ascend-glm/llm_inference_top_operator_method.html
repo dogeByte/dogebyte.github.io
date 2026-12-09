@@ -856,82 +856,21 @@
       </ul>
     </div>
 
-    <h3>3.2 Roofline 模型与硬件流水线瓶颈（Bound）归因</h3>
+    <h3>3.2 硬件流水线瓶颈（Bound）归因</h3>
     <p>
-      将算子的<strong>计算访存比（Arithmetic Intensity, AI = F / Q）</strong>与实测性能映射到硬件 Roofline 模型中，结合 Profiling 采集的硬件内部执行单元流水线活跃度，即可精确定位算子的物理瓶颈所在：
+      基于 Profiling 采集的硬件执行单元流水线活跃度，判断算子的主要受限单元，并结合时间线分析同步等待与执行空泡。
     </p>
-
-    <figure class="diagram">
-      <svg viewBox="0 0 920 350" role="img" aria-label="Roofline模型与40%-75%双阈值诊断象限图">
-        <!-- Axes -->
-        <rect x="75" y="25" width="540" height="275" fill="#0d1929" stroke="#294158"/>
-        <!-- Grid lines -->
-        <line x1="75" y1="90" x2="615" y2="90" stroke="#1c3147" stroke-dasharray="3 3"/>
-        <line x1="75" y1="155" x2="615" y2="155" stroke="#1c3147" stroke-dasharray="3 3"/>
-        <line x1="75" y1="220" x2="615" y2="220" stroke="#1c3147" stroke-dasharray="3 3"/>
-        <line x1="255" y1="25" x2="255" y2="300" stroke="#1c3147" stroke-dasharray="3 3"/>
-        <line x1="435" y1="25" x2="435" y2="300" stroke="#1c3147" stroke-dasharray="3 3"/>
-
-        <!-- 100% Hardware Roofline -->
-        <polyline points="85,290 295,55 605,55" fill="none" stroke="#67d7f4" stroke-width="3"/>
-        <text x="450" y="46" fill="#67d7f4" font-size="12" font-weight="700">100% 硬件物理峰值包络线 (Peak Roofline)</text>
-
-        <!-- 75% Target Line (Green) -->
-        <polyline points="85,295 295,112 605,112" fill="none" stroke="#4ade80" stroke-width="2" stroke-dasharray="7 4"/>
-        <text x="450" y="103" fill="#4ade80" font-size="11.5" font-weight="700">75% 标杆牵引目标线 (Target: &ge;75%)</text>
-
-        <!-- 40% Red Line -->
-        <polyline points="85,298 295,195 605,195" fill="none" stroke="#f87171" stroke-width="2" stroke-dasharray="5 4"/>
-        <text x="450" y="186" fill="#f87171" font-size="11.5" font-weight="700">40% 保底红线 (Redline: &lt;40% 优先攻关)</text>
-
-        <!-- Ridge Point -->
-        <line x1="295" y1="55" x2="295" y2="300" stroke="#638da9" stroke-width="1.2" stroke-dasharray="4 4"/>
-        <text x="295" y="316" fill="#9eb4ca" font-size="11" text-anchor="middle">硬件拐点 (AI* = P / W)</text>
-
-        <!-- Sample Operator Points -->
-        <!-- Green point -->
-        <circle cx="490" cy="82" r="7" fill="#4ade80" stroke="#09121e" stroke-width="2"/>
-        <text x="502" y="80" fill="#4ade80" font-size="11" font-weight="700">绿区算子 (MFU 81%)</text>
-        <text x="502" y="94" fill="#9eb4ca" font-size="10">接近物理极限</text>
-
-        <!-- Yellow point -->
-        <circle cx="215" cy="188" r="7" fill="#fbbf24" stroke="#09121e" stroke-width="2"/>
-        <text x="115" y="174" fill="#fbbf24" font-size="11" font-weight="700">黄区算子 (MBU 56%)</text>
-        <text x="115" y="188" fill="#9eb4ca" font-size="10">深度访存调优区</text>
-
-        <!-- Red point 1 (Compute side) -->
-        <circle cx="410" cy="245" r="8" fill="#f87171" stroke="#fff" stroke-width="1.5"/>
-        <text x="422" y="242" fill="#f87171" font-size="11.5" font-weight="700">红区 Top1 (MFU 24%)</text>
-        <text x="422" y="256" fill="#e2e8f0" font-size="10">Tiling失配 / Scalar阻塞</text>
-
-        <!-- Red point 2 (Memory side) -->
-        <circle cx="175" cy="265" r="8" fill="#f87171" stroke="#fff" stroke-width="1.5"/>
-        <text x="92" y="245" fill="#f87171" font-size="11.5" font-weight="700">红区 Top1 (MBU 21%)</text>
-        <text x="92" y="259" fill="#e2e8f0" font-size="10">离散索引 / 碎块搬运</text>
-
-        <!-- Axis Labels -->
-        <text x="345" y="338" fill="#eaf2fb" font-size="12.5" font-weight="700" text-anchor="middle">计算访存比 Arithmetic Intensity (F / Q, Ops/Byte) &rarr;</text>
-        <text x="24" y="165" fill="#eaf2fb" font-size="12.5" font-weight="700" text-anchor="middle" transform="rotate(-90 24 165)">实测有效性能 (TFLOPS / TOPS) &rarr;</text>
-        <text x="185" y="44" fill="#9eb4ca" font-size="11" text-anchor="middle">&larr; Memory-Bound 访存受限区</text>
-        <text x="445" y="72" fill="#9eb4ca" font-size="11" text-anchor="middle">Compute-Bound 计算受限区 &rarr;</text>
-
-        <!-- Right Panel: Pipeline Bound Rules -->
-        <rect x="635" y="25" width="265" height="275" rx="10" fill="#111f32" stroke="#294158"/>
-        <text x="652" y="50" fill="#67d7f4" font-size="13" font-weight="700">硬件流水线 Bound 判定算法</text>
-        <text x="652" y="74" fill="#e2e8f0" font-size="11.5">1. 统计各单元活跃度：</text>
-        <text x="662" y="92" fill="#9be7fb" font-family="monospace" font-size="11">Ratio = &Sigma;active_us / &Sigma;kernel_us</text>
-        <text x="652" y="116" fill="#e2e8f0" font-size="11.5">2. 参与评估的七大执行单元：</text>
-        <text x="662" y="134" fill="#9eb4ca" font-size="11">Cube · Vector · MTE1 · MTE2</text>
-        <text x="662" y="150" fill="#9eb4ca" font-size="11">MTE3 · Scalar · Fixpipe</text>
-        <text x="652" y="176" fill="#e2e8f0" font-size="11.5">3. 归因标签命名规则：</text>
-        <text x="662" y="195" fill="#d0e0f0" font-size="11">&bull; 单项最高：直接标该单元名</text>
-        <text x="662" y="213" fill="#d0e0f0" font-size="11">&bull; 两项均 &ge; 90% 峰值：记 A / B</text>
-        <text x="662" y="231" fill="#d0e0f0" font-size="11">&bull; 三项及以上并列：记 Mixed</text>
-        <text x="662" y="249" fill="#fbbf24" font-size="11">&bull; 最高活跃度 &lt; 0.30：尾部加 ?</text>
-        <text x="662" y="266" fill="#fbbf24" font-size="10.5">  (提示内部同步等待/Launch空泡)</text>
-      </svg>
-      <figcaption>图 3-1：Roofline 算子利用率诊断象限（40% 红线 vs. 75% 牵引线）与硬件流水线 Bound 归因规则</figcaption>
-    </figure>
+    <div class="card">
+      <h4>硬件流水线 Bound 判定规则</h4>
+      <p><strong>活跃度统计</strong>：对同一算子统计各执行单元的活跃时间，按 <code>Ratio = &Sigma;active_us / &Sigma;kernel_us</code> 计算各单元活跃度。</p>
+      <p><strong>参与评估的执行单元</strong>：<code>Cube</code>、<code>Vector</code>、<code>MTE1</code>、<code>MTE2</code>、<code>MTE3</code>、<code>Scalar</code>、<code>Fixpipe</code>。</p>
+      <ul>
+        <li><strong>仅一项达到相对阈值</strong>：以最高活跃度的 90% 为阈值，仅一项达到时，直接以该执行单元名称作为 Bound 标签。</li>
+        <li><strong>两项接近最高值</strong>：两项活跃度均达到最高活跃度的 90% 时，标记为 <code>A / B</code>。</li>
+        <li><strong>三项及以上并列</strong>：标记为 <code>Mixed</code>。</li>
+        <li><strong>最高活跃度低于 0.30</strong>：在标签后添加 <code>?</code>，提示需进一步核查内部同步等待或 Launch 空泡。</li>
+      </ul>
+    </div>
 
     <h3>3.3 业界标杆参照：DeepSeek 开源昇腾算子剖析与实测数据</h3>
     <p>
