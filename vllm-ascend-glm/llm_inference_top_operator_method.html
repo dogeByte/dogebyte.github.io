@@ -596,28 +596,14 @@
         <p>衡量 <strong>Decode 阶段</strong>稳态自回归生成相邻输出 Token 的平均间隔时间（如 20ms 低时延档或 50ms 高吞吐档）。直接决定用户侧流式输出的流畅度与单步步时上限。</p>
       </div>
       <div class="card">
-        <h4>3. SLA 约束下单 Die 有效吞吐</h4>
-        <p>在同时满足 TTFT 与 TPOT 约束的前提下，单个逻辑计算单元（单 Die）每秒可稳定处理的有效 Token 数（Tokens/s/Die）或折算并发请求率（QPS/Die）。</p>
-      </div>
-    </div>
-
-    <div class="formula-box">
-      <div class="formula-main">
-        <span>单步设备时间窗约束：</span>
-        <span>T<sub>step</sub> &le;</span>
-        <div class="frac"><span class="num">SLA<sub>TPOT</sub> &times; &gamma;<sub>accept</sub></span><span class="den">1 + &eta;<sub>overhead</sub></span></div>
-        <span style="margin-left: 16px;">单 Die 有效吞吐：</span>
-        <span>Throughput<sub>die</sub> =</span>
-        <div class="frac"><span class="num">B<sub>active</sub> &times; &gamma;<sub>accept</sub></span><span class="den">T<sub>step</sub></span></div>
-      </div>
-      <div class="formula-note">
-        其中：<strong>T<sub>step</sub></strong> 为单轮主模型前向（Forward）设备执行时间窗；<strong>B<sub>active</sub></strong> 为单 Die 实际活跃并发序列数；<strong>&gamma;<sub>accept</sub></strong> 为投机推理（如 MTP5）平均每步接受的 Token 数；<strong>&eta;<sub>overhead</sub></strong> 为调度、采样及跨阶段传输非重叠开销比例。
+        <h4>3. SLA 约束下单卡有效吞吐</h4>
+        <p>在同时满足 TTFT 与 TPOT 约束的前提下，单卡每秒可稳定处理的有效 Token 数（Tokens/s/卡）或折算并发请求率（QPS/卡）。</p>
       </div>
     </div>
 
     <h3>1.2 目标平台（昇腾 A3）与竞品（NVIDIA H20）单卡硬件能力对比及目标推导</h3>
     <p>
-      在制定相对竞品（NVIDIA H20）的 <strong>X 倍性能目标</strong>前，先统一资源口径：本节按<strong>昇腾 A3 单卡（2 Die）</strong>与<strong>NVIDIA H20 单卡（1 GPU）</strong>对比。A3 的算力、显存容量及 HBM 带宽按两颗 Die 的标称能力合计；聚合能力的实际发挥取决于任务切分与通信开销。后续单算子 Profiling 与 MFU / MBU 仍按实际执行的单 Die 计算，不能把整卡分母用于单 Die 样本。
+      在制定相对竞品（NVIDIA H20）的 <strong>X 倍性能目标</strong>前，先统一资源口径：本节按<strong>昇腾 A3 单卡（2 Die）</strong>与<strong>NVIDIA H20 单卡（1 GPU）</strong>对比。A3 的算力、显存容量及 HBM 带宽按两颗 Die 的标称能力合计；聚合能力的实际发挥取决于任务切分与通信开销。
     </p>
 
     <div class="table-wrap">
@@ -638,27 +624,27 @@
           <tr>
             <td><strong>计算核心规模</strong></td>
             <td>单卡 <strong>48 个 AIC（Cube）/ 96 个 AIV（Vector）</strong></td>
-            <td>单芯片 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
+            <td>单卡 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
           </tr>
           <tr>
             <td><strong>BF16 Cube 算力</strong></td>
             <td>单卡 <strong>560 TFLOPS</strong>（2 &times; 280，为 H20 的 3.78&times;）</td>
-            <td>单芯片 <strong>148 TFLOPS</strong>（Tensor Core）</td>
+            <td>单卡 <strong>148 TFLOPS</strong>（Tensor Core）</td>
           </tr>
           <tr>
             <td><strong>FP32 Vector 算力</strong></td>
             <td>单卡 <strong>24 TFLOPS</strong>（2 &times; 12，为 H20 的 0.55&times;）</td>
-            <td>单芯片 <strong>44 TFLOPS</strong></td>
+            <td>单卡 <strong>44 TFLOPS</strong></td>
           </tr>
           <tr>
             <td><strong>显存容量与类型</strong></td>
             <td>单卡 <strong>128 GB</strong> HBM（2 &times; 64，为 H20 的 1.33&times;）</td>
-            <td>单芯片 <strong>96 GB</strong> HBM3</td>
+            <td>单卡 <strong>96 GB</strong> HBM3</td>
           </tr>
           <tr>
             <td><strong>显存带宽</strong></td>
             <td>单卡 <strong>3.2 TB/s</strong>（2 &times; 1.6，为 H20 的 0.80&times;）</td>
-            <td>单芯片 <strong>4.0 TB/s</strong></td>
+            <td>单卡 <strong>4.0 TB/s</strong></td>
           </tr>
           <tr>
             <td><strong>Die 间 / 超节点互联</strong></td>
@@ -666,7 +652,7 @@
             <td>芯片单向 <strong>450 GB/s</strong></td>
           </tr>
           <tr>
-            <td><strong>典型功耗（TDP）</strong></td>
+            <td><strong>典型功耗</strong></td>
             <td>单卡约 <strong>310W～400W</strong></td>
             <td>单芯片 <strong>400 W</strong></td>
           </tr>
@@ -677,7 +663,7 @@
     <h4>单卡硬件特性差异与推理瓶颈映射</h4>
     <ul>
       <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：按单卡聚合口径，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（560 TFLOPS / 1,120 TOPS）约为 H20 单卡的 <strong>3.78&times;</strong>。长序列 Prefill 或大 Batch 矩阵运算能否兑现该优势，取决于两 Die 的负载均衡、算子效率和通信开销。</li>
-      <li><strong>Vector 算子单独评估</strong>：上述矩阵峰值倍率不能用于 RMSNorm、Softmax、RoPE、逐元素激活或归约。FP32 基础算术峰值只提供相应指令路径的计算上界，仍需结合 HBM / UB 搬运、归约依赖及特殊函数指令吞吐判断瓶颈；在 A3 同配置 Vector 峰值核验前，不据参考数值推导 A3 / H20 的 Vector 性能倍率。</li>
+      <li><strong>Vector 算子单独评估</strong>：上述矩阵峰值倍率不能用于 Vector 类型算子（如 RMSNorm、Softmax、RoPE）。FP32 基础算术峰值只提供相应指令路径的计算上界，仍需结合 HBM / UB 搬运、归约依赖及特殊函数指令吞吐判断瓶颈。</li>
       <li><strong>访存密集型博弈（Memory-Bound 维度）</strong>：H20 单卡具备 <strong>4.0 TB/s</strong> HBM 带宽与 <strong>96 GB</strong> 显存；A3 单卡两 Die 合计为 <strong>3.2 TB/s</strong>（H20 的 80%）、<strong>128 GB</strong>。这些资源分布在两颗 Die 上，每 Die 仍为 1.6 TB/s / 64 GB。Decode 应通过适当并行切分（如 <code>DP16 + QKV TP8</code>）、片上复用和负载均衡发挥聚合带宽，并核对跨 Die 搬运成本。</li>
       <li><strong>超节点通信拓扑优势（Communication-Bound 维度）</strong>：A3 支持 <strong>384 卡（768 Die）</strong>规模的超节点互联，为 MoE 专家并行（EP16+）与上下文并行（PCP16）提供扩展空间。单卡双 Die 链路不能脱离实际拓扑直接相加；与 H20 的 8 卡 HGX 域比较时，应记录卡数、Die 数、通信域和有效集合通信带宽。</li>
     </ul>
@@ -691,7 +677,7 @@
           <strong>负载与瓶颈特征</strong>：典型长上下文首字响应场景（如 16K 提示词冷输入、Prefix Cache 0% 命中，P 实例采用 <code>PCP16 &middot; DP1 &middot; TP1</code> 并行切分）。单步每 Die 需处理数千有效新增 Token，计算访存比极高，核心瓶颈落在 <code>Cube</code> 矩阵算力吞吐（W8A8 / BF16）以及 PCP/EP 集合通信（<code>AllGather</code> / <code>ReduceScatter</code>）分摊效率上。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;，仅为待验证目标）。多卡测试以 <code>X<sub>P</sub> = (吞吐_A3 / 卡数_A3) / (吞吐_H20 / 卡数_H20)</code>归一化，并记录模型、负载与并行配置。
+          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;）。多卡测试以 <code>X<sub>P</sub> = (吞吐_A3 / 卡数_A3) / (吞吐_H20 / 卡数_H20)</code>归一化，并记录模型、负载与并行配置。
         </p>
       </div>
       <div class="card highlight">
@@ -701,7 +687,7 @@
           <strong>负载与瓶颈特征</strong>：高并发低时延流式生成稳态窗口（如 16K 上下文、1K 输出长度，D 实例采用 <code>DP16 &middot; TP1 &middot; QKV TP8</code> 并启用 <code>MTP5</code> 投机解码）。每轮前向每序列仅推进 <code>q = 6</code> 个验证 Token，算子呈现典型的<strong>访存密集（HBM 权重与 INT8 KV / BF16 SSM 状态读取）与小包通信敏感</strong>特征。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：A3 单卡两 Die 聚合 HBM 带宽为 <strong>3.2 TB/s</strong>（H20 的 80%），单 Die 算子仍受本地 1.6 TB/s 约束。在 <code>TPOT &le; 20ms</code> 下，应结合 <code>QKV TP8</code> 权重切分、投机解码接受率与高 MBU 优化，评估<strong>每卡吞吐倍率 X<sub>D</sub></strong>（如 1.4&times;，仅为待验证目标）。该倍率按与 X<sub>P</sub> 相同的每卡吞吐口径计算，不能由带宽比直接推出。
+          <strong>目标倍率推导</strong>：A3 单卡两 Die 聚合 HBM 带宽为 <strong>3.2 TB/s</strong>（H20 的 80%），单 Die 算子仍受本地 1.6 TB/s 约束。在 <code>TPOT &le; 20ms</code> 下，应结合 <code>QKV TP8</code> 权重切分、投机解码接受率与高 MBU 优化，评估<strong>每卡吞吐倍率 X<sub>D</sub></strong>（如 1.4&times;）。
         </p>
       </div>
     </div>
@@ -783,9 +769,7 @@
     <div class="callout info">
       <div class="callout-title">方法前置假设（Boundary Conditions）</div>
       本指导书假定<strong>阶段 1 至阶段 4 已基本完成并锁定基线</strong>：部署并行拓扑（如 P 侧 <code>PCP16&middot;DP1&middot;TP1</code>、D 侧 <code>DP16&middot;TP1&middot;QKV TP8</code>）已确定，SLA 约束下的最大并发 Batch 已探明，NPU Graph / 图编译已启用，Host 下发空泡与零散小算子已基本消除。此时，单步执行时间 <code>T<sub>step</sub></code> 高度收敛于若干<strong>核心大算子（Macro Operators）</strong>的耗时叠加。
-      <p style="margin: 8px 0 0; font-size: 13.8px;">
-        <strong>实测收敛特征示例（以 GLM-5.3-Flash 纯 Prefill 扫描为例）</strong>：在<a href="glm53-flash-operator-scan/prefill.html#summary">最新扫描报告</a>的标称 <code>1,024 token/die</code> 排序点（实际 <code>1,008 token/die</code>），主模型设备时间窗为 <code>47,935.31 &mu;s/die/forward</code>，冻结前 6 类算子的耗时合计占该窗口的 <strong>78.15%</strong>：<strong>MoE 路由专家融合计算</strong>（<code>30.77%</code>）、<strong>AllGather 数据传输</strong>（<code>18.90%</code>）、<strong>KDA 分块状态递推</strong>（<code>9.55%</code>）、<strong>SFA INT8 KV 稀疏注意力</strong>（<code>8.37%</code>）、<strong>ReduceScatter 数据传输</strong>（<code>5.73%</code>）和 <strong>KDA 输入投影矩阵乘</strong>（<code>4.83%</code>）。在标称 <code>4,096 token/die</code> 高负载点（实际 <code>4,080 token/die</code>），设备时间窗为 <code>139,336.78 &mu;s/die/forward</code>，同一组算子的合计占比为 <strong>69.95%</strong>；排序点第 9 位的 <strong>ReduceScatter AICPU 控制</strong>从 <code>872.42 &mu;s</code>（<code>1.82%</code>）增至 <code>25,434.47 &mu;s</code>（<code>18.25%</code>），成为高负载下需重点核查的控制与同步开销。这说明瓶颈构成随负载变化，需结合目标负载与时间线重新评估优先级；算子耗时可能重叠，上述占比不能直接视为端到端时延贡献。
-      </p>
+      
     </div>
     <p>
       在此边界下，性能工程面临的核心命题转化为：<strong>如何建立一套客观、可复算的量化方法，从众多核心大算子中精准识别出仍具备显著优化空间的 Top 算子，并量化其优化目标与预期收益？</strong>
@@ -849,11 +833,7 @@
     <div class="card">
       <h4>纯 Vector 算子的补充指标：FP32 Vector 利用率</h4>
       <p><code>U_vec = F_vec / (t &times; P_vec) &times; 100%</code>。<code>F_vec</code>为有效 FP32 基础算术 FLOPs，<code>t</code>为同一单 Die / 单 GPU 算子的设备执行秒数，<code>P_vec</code>为该设备同配置、同精度、同指令吞吐口径的非矩阵峰值（单位 FLOP/s；TFLOPS 需乘 <code>10^12</code>）。单次加法或乘法计 1 FLOP，FMA 计 2 FLOPs；AXPY 的 <code>y = a &times; x + y</code>按每元素 2 FLOPs 计。该指标与上面的 Cube 矩阵 MFU 分开报告。</p>
-      <ul>
-        <li><strong>分母先核验：</strong>A3 单 Die 不采用约 24 TFLOPS 的双 Die 参考合计；配置峰值未确认时标记 <code>U_vec = N/A</code>，保留耗时、有效运算量和硬件流水线证据。</li>
-        <li><strong>特殊函数与归约：</strong><code>exp</code>、除法、<code>rsqrt</code>等不能统一按一次 FMA 计数，也不能仅用 FP32 FMA 峰值解释。应分别记录实际指令、精度、吞吐与依赖；归约按有效算法计数并结合流水线和同步开销分析。</li>
-        <li><strong>混合与融合算子：</strong>Cube、Vector、搬运可能重叠，应拆分工作量并结合时间线分析；各单元的理论时间不能未经依赖关系核对就相加。本文矩阵 MFU 的 40% / 75% 经验阈值不直接套用到 <code>U_vec</code>，低 Cube MFU 也不能单独证明 Vector Bound。</li>
-      </ul>
+      
     </div>
 
     <h3>3.2 硬件流水线瓶颈（Bound）归因</h3>
@@ -874,7 +854,7 @@
 
     <h3>3.3 业界标杆参照：DeepSeek 开源昇腾算子剖析与实测数据</h3>
     <p>
-      为何将 <strong>75%</strong> 设为可优化算子的核心牵引目标？以 DeepSeek 开源生态面向华为昇腾平台发布的代表性高性能算子库（<strong>DeepGEMM-Ascend</strong>、<strong>FlashMLA 昇腾版</strong>及跨设备通信库 <strong>DeepEP-Ascend</strong>）在昇腾 NPU 上的官方实测基准为物理参照标杆，可以看到软硬协同优化所能触及的工程极限：
+      为何将 <strong>75%</strong> 设为可优化算子的核心牵引目标？以 DeepSeek 开源生态面向华为昇腾平台发布的代表性高性能算子库（<strong>DeepGEMM-Ascend</strong>、<strong>FlashMLA 昇腾版</strong>）在昇腾 NPU 上的官方实测基准为物理参照标杆，可以看到软硬协同优化所能触及的工程极限：
     </p>
     <div class="grid-2">
       <div class="card">
@@ -895,13 +875,13 @@
       <div class="card">
         <h4>访存与混合密集型标杆：FlashMLA（昇腾 NPU 适配版）</h4>
         <p style="margin-bottom:8px;">
-          开源仓库：<a class="ext-link" href="https://github.com/deepseek-ai/FlashMLA" target="_blank" rel="noopener">https://github.com/deepseek-ai/FlashMLA</a>（配合跨设备通信库 <a class="ext-link" href="https://github.com/deepseek-ai/DeepEP-Ascend" target="_blank" rel="noopener">DeepEP-Ascend</a>）
+          开源仓库：<a class="ext-link" href="https://github.com/deepseek-ai/FlashMLA" target="_blank" rel="noopener">https://github.com/deepseek-ai/FlashMLA</a>
         </p>
         <ul>
-          <li><strong>核心设计</strong>：针对昇腾 NPU 显存带宽与片上 UB/L1 缓存特性，通过潜在向量维度压缩、页表连续预取（Page-aligned Prefetch）、多级双缓冲（Double Buffering）流水线及 <code>fused norm+RoPE</code> 融合，消除随机小包访存气泡；配合 <code>DeepEP-Ascend</code> 优化 MoE 跨 Die 分发与聚合。</li>
+          <li><strong>核心设计</strong>：针对昇腾 NPU 显存带宽与片上 UB/L1 缓存特性，通过潜在向量维度压缩、页表连续预取（Page-aligned Prefetch）、多级双缓冲（Double Buffering）流水线及 <code>fused norm+RoPE</code> 融合，消除随机小包访存气泡。</li>
           <li><strong>昇腾平台实测表现</strong>：
             <ul>
-              <li>在访存受限的 Decode 场景下，昇腾平台实测有效硬件/显存带宽利用率（MBU）高达 <strong>86.1%</strong>（同系列 <code>DeepEP-Ascend</code> 在 8～32 卡并行下的通信带宽利用率亦达硬件物理极限的 <strong>90%～95%</strong>）；</li>
+              <li>在访存受限的 Decode 场景下，昇腾平台实测有效硬件/显存带宽利用率（MBU）高达 <strong>86.1%</strong>；</li>
               <li>在计算密集的长序列 Prefill 场景下，实测算力可达 <strong>425 TFLOPS</strong>，对应有效 <strong>MFU 高达 98.5%</strong>。</li>
             </ul>
           </li>
@@ -1026,11 +1006,11 @@
           <li><strong>纯 Decode 阶段</strong>：以单 Die 在纯 D 步上的<strong>活跃序列数（<code>batch/die</code>）</strong>为横轴，按 <code>1, 10, 20...</code> 递增扫描直至实测容量上限，固定 <code>10 batch/die</code> 为全局排序基准点；考虑投机解码（如 MTP5）满 Draft 验证长度 <code>q = 1 + num_speculative_tokens</code>，名义 Batch 上限需校验 <code>min(max_num_seqs, floor(max_num_batched_tokens / q))</code>，并确保采样窗口内无 Prefill Token 混入。</li>
         </ul>
       </li>
-      <li><strong>多 Rank 对齐与主模型窗口定义</strong>：以对齐时间线上每个 Rank 属于减层主模型 Forward 的首个至末个设备事件跨度定义 <code>step_us</code>（包含设备事件间隙，排除 Host 准备、独立 Logits / 采样后处理、编译、空图与独立 MTP Forward）；D 侧主模型 Verify 计入主窗口，MTP Draft 单列台账。本次 P 侧每档连续采集 23 次，丢弃前 3 次，保留 <strong>20 Forward × 16 Rank = 320 个样本</strong>；先按每 Rank、每 Forward 累加对应类别的 Kernel 耗时，再对 320 个完整窗口取算术平均：非纯通信按“原始设备算子＋功能职责”分类，纯集合通信及其独立控制算子按同一原始设备算子名跨功能累计，单个窗口无调用时按零纳入；HCCL 镜像调用去重。<code>MegaMoe</code> 保留融合 Kernel 的完整耗时及内部通算开销，不取 EP 组最短 Rank 耗时代替。</li>
+      
     </ul>
 
 
-    <p>本次扫描采用 3 个减层主模型层（原始层 0 / 3 / 4，覆盖 KDA＋Dense、SFA＋MoE、KDA＋MoE），不包含独立 MTP Draft；Module Scope 与 Pipeline Profiling 会扰动测量，不能将此结果当作完整 45 层模型的端到端延迟。</p>
+    
 
     <h4>阶段三：按原始设备算子与功能位置分类（report）</h4>
     <p>依据调用栈、张量流向与模型结构位置，<strong>非纯通信算子按“唯一原始设备算子名＋功能职责”分类</strong>，同名异责分别统计；<strong>纯集合通信及其独立控制算子仅按唯一原始设备算子名跨功能累计</strong>，功能明细作为证据保留，不重复计入榜单。不同原始算子不合并，含计算的原生融合算子保留真实执行边界。本版从排序点全部候选重新选取耗时最高的 <strong>Top16</strong>，其余扫描点沿用冻结类别及顺序。</p>
@@ -1061,10 +1041,8 @@
     <p>上述冻结 Top16 的耗时合计与设备时间窗之比在排序点为 <strong>94.01%</strong>，在高负载点为 <strong>107.47%</strong>。该比值按未舍入耗时计算，可能与表内两位小数占比的累加略有差异；设备任务可重叠，因此可以超过 100%，不能将其解释为互斥的步时构成或可直接消除的墙钟时间。第 16 类 <code>MatMulV3</code> 在标称 512 点为<strong>未触发</strong>，保留该状态，不以其他算子替代或补零展示。</p>
 
     <div class="callout success">
-      <div class="callout-title">算子语义归类的两条核心工程准绳（来自 prefill.html 实践）</div>
-      ① <strong>同核异责拆分（以 MatMul 为例）</strong>：同一原始设备算子 <code>MatMulV3</code> 在 KDA 中承担不同功能，分别统计为 <code>#6 KDA 输入投影矩阵乘</code> 与 <code>#16 KDA 输出投影矩阵乘</code>，保留各自的矩阵 Shape、耗时与利用率；<br>
-      ② <strong>不同原始算子独立统计</strong>：数据传输与 AICPU 控制分列，例如 <code>#5 ReduceScatter 数据传输</code> 与 <code>#9 ReduceScatter AICPU 控制</code>；<code>MegaMoe</code> 仅统计原生融合 Kernel，不并入独立启动的共享专家矩阵乘、路由、量化或 Add 算子。
-      <p><strong>集合通信统计口径</strong>：纯集合通信及其独立控制算子按原始算子名跨功能累计，不按调用位置拆分榜单。例如，词嵌入、KDA 与 SFA 中的 <code>hcom_allGather_</code> 调用统一计入 <code>#2 AllGather 数据传输</code>；功能明细仅作为证据保留，不另列排名。</p>
+      <div class="callout-title">同核异责拆分（以 MatMul 为例）</div>
+      <p>同一原始设备算子 <code>MatMulV3</code> 在 KDA 中承担不同功能，分别统计为 <code>#6 KDA 输入投影矩阵乘</code> 与 <code>#16 KDA 输出投影矩阵乘</code>，保留各自的矩阵 Shape、耗时与利用率。</p>
     </div>
 
     <h3>4.2 扫描输出报告的四大核心视图解读指南</h3>
@@ -1106,7 +1084,7 @@
       <summary>第一步：帕累托耗时筛选（抓大放小，锁定头部 80% 步时）</summary>
       <div class="details-body">
         <p>
-          在基准排序点（P 侧标称 <code>1,024</code>、实际 <code>1,008 token/die</code>，D 侧 <code>10 batch/die</code>）及业务核心目标负载点上，按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类合计为 78.15%，扩展到前 7 类后达到 81.16%；高负载下还需单独核查冻结排名第 9 位的 ReduceScatter AICPU 控制（18.25%）。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
+          按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类合计为 78.15%，扩展到前 7 类后达到 81.16%；高负载下还需单独核查冻结排名第 9 位的 ReduceScatter AICPU 控制（18.25%）。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
         </p>
       </div>
     </details>
@@ -1117,7 +1095,7 @@
         <p>在应用 MFU/MBU 阈值前，必须按算子物理执行特征将其划分为三类，分别采用匹配的评估准则：</p>
         <ul>
           <li><strong>A 类 · 纯计算 / 纯访存算子</strong>（如独立 GEMM、Attention 打分、Norm/RoPE/SSM 状态更新）：<strong>直接适用 MFU 与 MBU 双指标评估</strong>。</li>
-          <li><strong>B 类 · 通算融合算子</strong>（如 MoE <code>MC2</code> / <code>MegaMoe</code> 融合 Dispatch/Combine + GroupedMatmul）：其设备耗时同时包含片间通信等待与本地计算/访存。实测表保留原生融合 Kernel 的完整耗时，不能以 EP 组最短 Rank 耗时替代，也不能把基于该分母的 MFU/MBU 解释为纯本地计算效率。仅在时间线能独立识别本地计算区间时，另行计算本地效率，并明确其与融合 Kernel 指标的口径差异。</li>
+          <li><strong>B 类 · 通算融合算子</strong>（如 MoE <code>MC2</code> / <code>MegaMoe</code> 融合 Dispatch/Combine + GroupedMatmul）：其设备耗时同时包含片间通信等待与本地计算/访存。</li>
           <li><strong>C 类 · 纯集合通信算子</strong>（如独立 <code>AllGather</code>、<code>ReduceScatter</code>、<code>AllToAll</code>）：矩阵 MFU 与 HBM MBU 均不适用，应转向核查<strong>互联链路有效带宽利用率（实测带宽 / HCCS 标称带宽）</strong>及是否可通过计算-通信重叠（Overlap）隐藏。</li>
         </ul>
       </div>
@@ -1171,22 +1149,22 @@
               <tr>
                 <td><span class="tag warn">MTE2 / MTE3 Bound</span><br><span style="font-size:12px; color:var(--muted);">且 MBU &lt; 40%</span></td>
                 <td>HBM 物理带宽未打满却显示搬运受限，典型原因为小粒度非连续随机读、跨步访存未对齐或频繁写入全局内存（GM）。</td>
-                <td>① 重排 KV Cache / 专家权重布局为连续块对齐（如 <code>FRACTAL_NZ</code>）；② 增大片上 L1/UB 每次突发传输（Burst）长度；③ 融合相邻算子消除中间张量落 GM。</td>
+                <td>① 重排 KV Cache / 专家权重布局为连续块对齐；② 增大片上 L1/UB 每次突发传输（Burst）长度；③ 融合相邻算子消除中间张量落 GM。</td>
               </tr>
               <tr>
                 <td><span class="tag warn">Vector Bound</span></td>
-                <td>以 Profiling 中 AIV 指令执行、流水线占用及等待依赖为证据，确认 Vector 计算位于关键路径；需排除搬运、同步与低并行度限制。不能仅凭 Softmax、RoPE、RMSNorm 名称或低 Cube MFU 判为 Vector Bound；特殊函数另核对指令吞吐。</td>
-                <td>① 启用 Cube + Vector 异步流水线并行（将后处理融合进矩阵乘尾部 Epilogue）；② 使用高精度快速近似指令替代高开销超越函数。</td>
+                <td>以 Profiling 中 AIV 指令执行、流水线占用及等待依赖为证据，确认 Vector 计算位于关键路径；需排除搬运、同步与低并行度限制。</td>
+                <td>① 启用 Cube + Vector 异步流水线并行；② 使用高精度快速近似指令替代高开销超越函数。</td>
               </tr>
               <tr>
                 <td><span class="tag cyan">Cube Bound</span><br><span style="font-size:12px; color:var(--muted);">且 MFU &lt; 40%</span></td>
-                <td>矩阵乘分块（M0/N0/K0）与硬件分形尺寸不匹配，或尾块 Padding 比例过高导致有效算力空转。</td>
+                <td>矩阵乘分块与硬件分形尺寸不匹配，或尾块 Padding 比例过高导致有效算力空转。</td>
                 <td>① 调整 Tiling 策略优先填满 L0A/L0B 缓存；② 对动态 MoE 分组路由按专家负载重排并启用可变分块（Dynamic Tiling）；③ 消除冗余格式转换。</td>
               </tr>
               <tr>
                 <td><span class="tag red">Bound? (&lt;30% 活跃)</span></td>
                 <td>所有流水线单元活跃度均低于 30%，说明算子内部存在严重的核间同步等待、原子锁竞争或通信阻塞。</td>
-                <td>① 排查核内全局同步屏障（SyncAll）与原子累加冲突；② 拆解通信与计算边界，采用细粒度流水线（如细粒度 MC2）掩盖通信延迟。</td>
+                <td>① 排查核内全局同步屏障（SyncAll）与原子累加冲突；② 拆解通信与计算边界，采用细粒度流水线掩盖通信延迟。</td>
               </tr>
             </tbody>
           </table>
@@ -1194,7 +1172,7 @@
       </div>
     </details>
 
-    <h3>5.2 单算子优化收益与端到端目标测算（阿姆达尔定律决策模型）</h3>
+    <h3>5.2 单算子优化收益与端到端目标测算</h3>
     <p>
       识别出红区与黄区候选算子后，最终的研发排期必须依据<strong>端到端步时缩减贡献度</strong>进行量化排序。根据阿姆达尔定律（Amdahl's Law），当某一核心算子（当前步时占比为 <code>S<sub>op</sub> = T<sub>op</sub> / T<sub>step</sub></code>）的瓶颈利用率从当前值 <code>U<sub>curr</sub></code> 提升至目标值 <code>U<sub>target</sub></code>（如 40% 保底或 75% 牵引）时，其理论耗时缩减量与端到端步时加速贡献为：
     </p>
