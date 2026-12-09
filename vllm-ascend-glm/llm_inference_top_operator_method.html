@@ -615,9 +615,9 @@
       </div>
     </div>
 
-    <h3>1.2 目标平台（昇腾 A3）与竞品（NVIDIA H20）单 Die 硬件能力对比及目标推导</h3>
+    <h3>1.2 目标平台（昇腾 A3）与竞品（NVIDIA H20）单卡硬件能力对比及目标推导</h3>
     <p>
-      在制定相对竞品（NVIDIA H20）的 <strong>X 倍性能目标</strong>前，必须先统一计量口径：华为昇腾 A3（Ascend 910C 架构，双 Die 合封设计）在软件调度（如 <code>DP16</code> / <code>PCP16</code>）与 Profiling 采集（<code>operator-scan</code>）中均以<strong>单 Die（逻辑 NPU）</strong>为最小计量与执行单元，而 NVIDIA H20 为单芯片设计。为保证算子利用率（MFU/MBU）与单步吞吐口径完全对齐，下表统一以<strong>单 Die 逻辑 NPU</strong> 视角与 NVIDIA H20 进行客观对标：
+      在制定相对竞品（NVIDIA H20）的 <strong>X 倍性能目标</strong>前，先统一资源口径：本节按<strong>昇腾 A3 单卡（2 Die）</strong>与<strong>NVIDIA H20 单卡（1 GPU）</strong>对比。A3 的算力、显存容量及 HBM 带宽按两颗 Die 的标称能力合计；聚合能力的实际发挥取决于任务切分与通信开销。后续单算子 Profiling 与 MFU / MBU 仍按实际执行的单 Die 计算，不能把整卡分母用于单 Die 样本。
     </p>
 
     <div class="table-wrap">
@@ -625,54 +625,54 @@
         <thead>
           <tr>
             <th style="width: 21%;">对比维度</th>
-            <th style="width: 41%;">华为昇腾 A3（单 Die 逻辑 NPU 视角）</th>
-            <th style="width: 38%;">NVIDIA H20（96GB SXM 单芯片）</th>
+            <th style="width: 41%;">华为昇腾 A3（单卡，2 Die）</th>
+            <th style="width: 38%;">NVIDIA H20（单卡，96GB SXM）</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>处理器架构与封装</strong></td>
-            <td>昇腾 910 达芬奇架构（单 Die 逻辑 NPU；物理卡为双 Die 合封）</td>
+            <td>昇腾 910 达芬奇架构（单卡双 Die 合封）</td>
             <td>NVIDIA Hopper 架构（4nm 单芯片）</td>
           </tr>
           <tr>
             <td><strong>计算核心规模</strong></td>
-            <td>单 Die <strong>24 个 AIC（Cube）/ 48 个 AIV（Vector）</strong>（CloudMatrix384 公开配置）</td>
+            <td>单卡 <strong>48 个 AIC（Cube）/ 96 个 AIV（Vector）</strong>（每 Die 24 个 AIC / 48 个 AIV，按 CloudMatrix384 公开配置合计）</td>
             <td>单芯片 <strong>78 个 SM</strong>（约 14,592 CUDA Core / 312 Tensor Core）</td>
           </tr>
           <tr>
             <td><strong>FP16 / BF16 稠密算力</strong></td>
-            <td>单 Die <strong>280 TFLOPS</strong>（为 H20 的 1.89&times;）</td>
+            <td>单卡 <strong>560 TFLOPS</strong>（2 &times; 280，为 H20 的 3.78&times;）</td>
             <td>单芯片 <strong>148 TFLOPS</strong>（Tensor Core）</td>
           </tr>
           <tr>
             <td><strong>INT8 / FP8 稠密算力</strong></td>
-            <td>单 Die <strong>560 TOPS</strong> INT8（为 H20 的 1.89&times;）</td>
+            <td>单卡 <strong>1,120 TOPS</strong> INT8（2 &times; 560，为 H20 的 3.78&times;）</td>
             <td>单芯片 <strong>296 TOPS</strong>（INT8）/ <strong>296 TFLOPS</strong>（FP8）</td>
           </tr>
           <tr>
-            <td><strong>FP32 非矩阵算力（Vector / CUDA Core）</strong></td>
-            <td>单 Die 峰值<strong>待核验</strong>；公开研究参考为 <strong>11.8 TFLOPS/Die</strong>（约 12，配置限制见下）</td>
-            <td>单 GPU <strong>44 TFLOPS</strong>（供应商标称 FP32；不采用 TF32 / Tensor Core 峰值）</td>
+            <td><strong>FP32 非矩阵算力</strong></td>
+            <td><strong>24 TFLOPS</strong></td>
+            <td><strong>44 TFLOPS</strong></td>
           </tr>
           <tr>
             <td><strong>显存容量与类型</strong></td>
-            <td>单 Die <strong>64 GB</strong> HBM（为 H20 的 0.67&times;）</td>
+            <td>单卡 <strong>128 GB</strong> HBM（2 &times; 64，为 H20 的 1.33&times;；两 Die 分属本地显存）</td>
             <td>单芯片 <strong>96 GB</strong> HBM3（配备 60 MB L2 Cache）</td>
           </tr>
           <tr>
             <td><strong>显存带宽</strong></td>
-            <td>单 Die <strong>1.6 TB/s</strong>（1,600 GB/s，为 H20 的 0.40&times;）</td>
+            <td>单卡合计 <strong>3.2 TB/s</strong>（2 &times; 1.6，为 H20 的 0.80&times;；需两 Die 并行访问各自 HBM）</td>
             <td>单芯片 <strong>4.0 TB/s</strong></td>
           </tr>
           <tr>
             <td><strong>Die 间 / 超节点互联</strong></td>
-            <td>单 Die <strong>196 GB/s 单向</strong>（双向 <strong>392 GB/s</strong>，7 条 HCCS 链路 &times; 224 Gb/s，支持超节点 1:1 无收敛全域互联）</td>
+            <td>单卡含 <strong>2 Die</strong>；按现有每 Die 链路口径为 <strong>196 GB/s 单向 / 392 GB/s 双向</strong>。整卡有效对外带宽需核对实际链路与通信域，不能直接按 Die 数翻倍。</td>
             <td>单芯片 <strong>450 GB/s 单向</strong>（双向 <strong>900 GB/s</strong> NVLink 4.0，限 8 卡 HGX 域内）</td>
           </tr>
           <tr>
             <td><strong>典型功耗（TDP）</strong></td>
-            <td>单 Die 约 <strong>155W～200W</strong>（按双 Die 整卡 310W～400W 均分）</td>
+            <td>单卡约 <strong>310W～400W</strong>（沿用本指南配置假设，以实际 SKU 规格为准）</td>
             <td>单芯片 <strong>400 W</strong>（SXM 形态）</td>
           </tr>
         </tbody>
@@ -681,18 +681,18 @@
 
     <h4 id="fp32-vector-scope">FP32 Vector 算力口径与核验边界</h4>
     <div class="card">
-      <p><strong>图中“910C 约 24 TFLOPS”不能直接用作本指南的单 Die Vector 峰值。</strong>公开研究 <a href="https://arxiv.org/html/2607.20120v1#S4" target="_blank" rel="noopener noreferrer">Ascend to Science，表 1</a>列出的 AXPY Vector FP32 峰值为 <strong>11.8 TFLOPS/Die</strong>；按该参考配置，双 Die 算术合计为 <code>2 &times; 11.8 = 23.6 &asymp; 24 TFLOPS</code>。这是封装聚合参考值，不代表单 Die 或单个算子可达到的吞吐。</p>
-      <p><strong>配置不能混用：</strong>上述研究每 Die 为 25 个 AI Core / 50 个 Vector Core，而 <a href="https://arxiv.org/html/2506.12708v2#S3.SS3.SSS1" target="_blank" rel="noopener noreferrer">CloudMatrix384 论文 §3.3.1</a>采用每 Die 24 个 AIC / 48 个 AIV。本指南所列核心数与后者一致，因此 11.8 仅保留为公开研究参考，<strong>不按核心数直接线性折算，也不作为当前部署的已确认分母</strong>。</p>
+      <p><strong>表中 A3 的 24 TFLOPS 为单卡双 Die 聚合参考，H20 的 44 TFLOPS 为单 GPU 标称参考。</strong>公开研究 <a href="https://arxiv.org/html/2607.20120v1#S4" target="_blank" rel="noopener noreferrer">Ascend to Science，表 1</a>列出的 AXPY Vector FP32 峰值为 <strong>11.8 TFLOPS/Die</strong>；按该参考配置，双 Die 算术合计为 <code>2 &times; 11.8 = 23.6 &asymp; 24 TFLOPS</code>。这是封装聚合参考值，不代表单 Die 或单个算子可达到的吞吐。</p>
+      <p><strong>配置不能混用：</strong>上述研究每 Die 为 25 个 AI Core / 50 个 Vector Core，而 <a href="https://arxiv.org/html/2506.12708v2#S3.SS3.SSS1" target="_blank" rel="noopener noreferrer">CloudMatrix384 论文 §3.3.1</a>采用每 Die 24 个 AIC / 48 个 AIV。本表 A3 核心数按后者两 Die 合计，FP32 的 24 则为前述研究双 Die 聚合数的近似值；两者证据配置不同，<strong>不按核心数直接线性折算，也不将表中参考值视为当前部署的实测或已确认利用率分母</strong>。</p>
       <p><strong>H20 的 44 TFLOPS</strong>来自 <a href="https://www.an-link.com/Se_d_gci_47_id_13.html" target="_blank" rel="noopener noreferrer">安联通 H20 产品规格页</a>单列的 FP32 指标，可作为非矩阵 FP32 标称参考；该页面是供应商资料，未视为 NVIDIA 原厂规格书或本机实测。它与 74 TFLOPS 的 TF32 Tensor Core 指标分列，不能互换。</p>
       <p style="margin-bottom:0;"><strong>落地核验：</strong>记录实际 SKU、每逻辑设备的 AIV 数、运行频率、功耗模式和指令吞吐依据；理论峰值按 <code>P_vec = AIV 数 &times; 每 AIV 每周期 FP32 FLOPs &times; 频率（Hz）</code>计算。若指令吞吐以 FMA 条数给出，每条 FMA 计 2 FLOPs；向量指令的元素宽度或 repeat 长度不能直接当成每周期吞吐。另用纯 FP32 微基准记录可持续吞吐及测试条件，不能把微基准实测值写成理论峰值。缺少同配置峰值依据时，Vector 利用率填 <code>N/A</code>。资料核对日期：2026-12-09。</p>
     </div>
 
-    <h4>单 Die 硬件特性差异与推理瓶颈映射</h4>
+    <h4>单卡硬件特性差异与推理瓶颈映射</h4>
     <ul>
-      <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：在单 Die 视角下，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（280 TFLOPS / 560 TOPS）达到 H20 单芯片的 <strong>1.89&times;</strong>，在长序列 Prefill 或大 Batch 矩阵运算中具备显著的理论算力优势。</li>
+      <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：按单卡聚合口径，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（560 TFLOPS / 1,120 TOPS）约为 H20 单卡的 <strong>3.78&times;</strong>。长序列 Prefill 或大 Batch 矩阵运算能否兑现该优势，取决于两 Die 的负载均衡、算子效率和通信开销。</li>
       <li><strong>Vector 算子单独评估</strong>：上述矩阵峰值倍率不能用于 RMSNorm、Softmax、RoPE、逐元素激活或归约。FP32 基础算术峰值只提供相应指令路径的计算上界，仍需结合 HBM / UB 搬运、归约依赖及特殊函数指令吞吐判断瓶颈；在 A3 同配置 Vector 峰值核验前，不据参考数值推导 A3 / H20 的 Vector 性能倍率。</li>
-      <li><strong>访存密集型博弈（Memory-Bound 维度）</strong>：H20 单芯片具备 <strong>4.0 TB/s</strong> 的 HBM3 带宽与 96 GB 显存，而 A3 单 Die 带宽为 <strong>1.6 TB/s</strong>（H20 的 40%）、容量为 <strong>64 GB</strong>。因此在访存受限的 Decode 阶段，单 Die 必须依靠细粒度并行切分（如 <code>DP16 + QKV TP8</code>）摊薄单 Die 权重读取量，并最大化片上复用与 HBM 带宽利用率（MBU）来释放吞吐潜力。</li>
-      <li><strong>超节点通信拓扑优势（Communication-Bound 维度）</strong>：虽然单 Die 196 GB/s 单向（392 GB/s 双向）链路带宽低于单颗 H20 NVLink，但 A3 支持最大 <strong>384 卡（768 Die）1:1 无收敛</strong>超节点全互联，突破了传统 8 卡域的规模上限，为大规模 MoE 专家并行（EP16+）与上下文并行（PCP16）提供了高扩展性的低延迟通信底座。</li>
+      <li><strong>访存密集型博弈（Memory-Bound 维度）</strong>：H20 单卡具备 <strong>4.0 TB/s</strong> HBM 带宽与 <strong>96 GB</strong> 显存；A3 单卡两 Die 合计为 <strong>3.2 TB/s</strong>（H20 的 80%）、<strong>128 GB</strong>。这些资源分布在两颗 Die 上，每 Die 仍为 1.6 TB/s / 64 GB。Decode 应通过适当并行切分（如 <code>DP16 + QKV TP8</code>）、片上复用和负载均衡发挥聚合带宽，并核对跨 Die 搬运成本。</li>
+      <li><strong>超节点通信拓扑优势（Communication-Bound 维度）</strong>：A3 支持 <strong>384 卡（768 Die）</strong>规模的超节点互联，为 MoE 专家并行（EP16+）与上下文并行（PCP16）提供扩展空间。单卡双 Die 链路不能脱离实际拓扑直接相加；与 H20 的 8 卡 HGX 域比较时，应记录卡数、Die 数、通信域和有效集合通信带宽。</li>
     </ul>
 
     <h4>典型业务用例场景下的基准倍率推导逻辑</h4>
@@ -704,7 +704,7 @@
           <strong>负载与瓶颈特征</strong>：典型长上下文首字响应场景（如 16K 提示词冷输入、Prefix Cache 0% 命中，P 实例采用 <code>PCP16 &middot; DP1 &middot; TP1</code> 并行切分）。单步每 Die 需处理数千有效新增 Token，计算访存比极高，核心瓶颈落在 <code>Cube</code> 矩阵算力吞吐（W8A8 / BF16）以及 PCP/EP 集合通信（<code>AllGather</code> / <code>ReduceScatter</code>）分摊效率上。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：依托 A3 单 Die <strong>1.89&times;</strong> 于 H20 的矩阵峰值算力红利，只要将核心计算与融合专家算子的 MFU 推向高位并控制通信占比，该场景在满足 <code>TTFT &le; 2s</code> 约束下可设定<strong>较高的单 Die 吞吐倍率目标（X<sub>P</sub>，如 2.0&times;）</strong>。
+          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;，仅为待验证目标）。多卡测试以 <code>X<sub>P</sub> = (吞吐_A3 / 卡数_A3) / (吞吐_H20 / 卡数_H20)</code>归一化，并记录模型、负载与并行配置。
         </p>
       </div>
       <div class="card highlight">
@@ -714,7 +714,7 @@
           <strong>负载与瓶颈特征</strong>：高并发低时延流式生成稳态窗口（如 16K 上下文、1K 输出长度，D 实例采用 <code>DP16 &middot; TP1 &middot; QKV TP8</code> 并启用 <code>MTP5</code> 投机解码）。每轮前向每序列仅推进 <code>q = 6</code> 个验证 Token，算子呈现典型的<strong>访存密集（HBM 权重与 INT8 KV / BF16 SSM 状态读取）与小包通信敏感</strong>特征。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：受限于单 Die 1.6 TB/s HBM 带宽（H20 的 40%）与 <code>TPOT &le; 20ms</code> 严苛时延红线，A3 需通过 <code>QKV TP8</code> 细粒度权重切分、高接受率投机步长（&gamma;<sub>accept</sub>）及高 MBU 访存优化来摊薄单步访存耗时，因此该场景相对 H20 设定<strong>兼顾带宽约束与并行切分增益的务实倍率目标（X<sub>D</sub>，如 1.6&times;）</strong>。
+          <strong>目标倍率推导</strong>：A3 单卡两 Die 聚合 HBM 带宽为 <strong>3.2 TB/s</strong>（H20 的 80%），单 Die 算子仍受本地 1.6 TB/s 约束。在 <code>TPOT &le; 20ms</code> 下，应结合 <code>QKV TP8</code> 权重切分、投机解码接受率与高 MBU 优化，评估<strong>每卡吞吐倍率 X<sub>D</sub></strong>（如 1.6&times;，仅为待验证目标）。该倍率按与 X<sub>P</sub> 相同的每卡吞吐口径计算，不能由带宽比直接推出。
         </p>
       </div>
     </div>
@@ -1296,7 +1296,7 @@
         <span>) &times; 100%</span>
       </div>
       <div class="formula-note">
-        <strong>综合优先级得分（Priority Score）</strong>：综合考虑“优化确定性（红区高于黄区）”与“端到端增益（&Delta;T<sub>step</sub>%）”，优先立项攻关 <strong>U<sub>curr</sub> &lt; 40% 且 &Delta;T<sub>step</sub>% 最大</strong>的算子组合，确保累计缩减量足以支撑端到端单 Die 吞吐/时延达成相对 H20 的 <strong>X 倍目标</strong>。
+        <strong>综合优先级得分（Priority Score）</strong>：综合考虑“优化确定性（红区高于黄区）”与“端到端增益（&Delta;T<sub>step</sub>%）”，优先立项攻关 <strong>U<sub>curr</sub> &lt; 40% 且 &Delta;T<sub>step</sub>% 最大</strong>的算子组合，确保累计缩减量足以支撑按 §1.2 约定的单卡资源口径评估端到端吞吐/时延，达成相对 H20 的 <strong>X 倍目标</strong>。
       </div>
     </div>
 
