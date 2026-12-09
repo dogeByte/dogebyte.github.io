@@ -1062,8 +1062,9 @@
 
     <div class="callout success">
       <div class="callout-title">算子语义归类的两条核心工程准绳（来自 prefill.html 实践）</div>
-      ① <strong>按执行性质确定同名归类边界</strong>：非纯通信同核异责拆分，例如 <code>MatMulV3</code> 的 <code>#6 KDA 输入投影矩阵乘</code> 与 <code>#16 KDA 输出投影矩阵乘</code>；纯通信按同名跨功能累计，例如 <code>#2 AllGather 数据传输</code> 累加词嵌入、KDA 与 SFA 的 <code>hcom_allGather_</code> 调用；<br>
+      ① <strong>同核异责拆分（以 MatMul 为例）</strong>：同一原始设备算子 <code>MatMulV3</code> 在 KDA 中承担不同功能，分别统计为 <code>#6 KDA 输入投影矩阵乘</code> 与 <code>#16 KDA 输出投影矩阵乘</code>，保留各自的矩阵 Shape、耗时与利用率；<br>
       ② <strong>不同原始算子独立统计</strong>：数据传输与 AICPU 控制分列，例如 <code>#5 ReduceScatter 数据传输</code> 与 <code>#9 ReduceScatter AICPU 控制</code>；<code>MegaMoe</code> 仅统计原生融合 Kernel，不并入独立启动的共享专家矩阵乘、路由、量化或 Add 算子。
+      <p><strong>集合通信统计口径</strong>：纯集合通信及其独立控制算子按原始算子名跨功能累计，不按调用位置拆分榜单。例如，词嵌入、KDA 与 SFA 中的 <code>hcom_allGather_</code> 调用统一计入 <code>#2 AllGather 数据传输</code>；功能明细仅作为证据保留，不另列排名。</p>
     </div>
 
     <h3>4.2 扫描输出报告的四大核心视图解读指南</h3>
