@@ -677,7 +677,7 @@
           <strong>负载与瓶颈特征</strong>：典型长上下文首字响应场景（如 16K 提示词冷输入、Prefix Cache 0% 命中，P 实例采用 <code>PCP16 &middot; DP1 &middot; TP1</code> 并行切分）。单步每 Die 需处理数千有效新增 Token，计算访存比极高，核心瓶颈落在 <code>Cube</code> 矩阵算力吞吐（W8A8 / BF16）以及 PCP/EP 集合通信（<code>AllGather</code> / <code>ReduceScatter</code>）分摊效率上。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;）。多卡测试以 <code>X<sub>P</sub> = (吞吐_A3 / 卡数_A3) / (吞吐_H20 / 卡数_H20)</code>归一化，并记录模型、负载与并行配置。
+          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;）。
         </p>
       </div>
       <div class="card highlight">
@@ -882,7 +882,7 @@
           <li><strong>昇腾平台实测表现</strong>：
             <ul>
               <li>在访存受限的 Decode 场景下，昇腾平台实测有效硬件/显存带宽利用率（MBU）高达 <strong>86.1%</strong>；</li>
-              <li>在计算密集的长序列 Prefill 场景下，实测算力可达 <strong>425 TFLOPS</strong>，对应有效 <strong>MFU 高达 98.5%</strong>。</li>
+              <li>在计算密集的长序列 Prefill 场景下，实测有效 <strong>MFU 高达 98.5%</strong>。</li>
             </ul>
           </li>
         </ul>
@@ -1002,7 +1002,7 @@
     <ul>
       <li><strong>梯度扫描点与排序点锚定</strong>：
         <ul>
-          <li><strong>纯 Prefill 阶段</strong>：同时记录标称扫描点与 PCP 分发后实际处理的<strong>有效新增 Token 数（<code>token/die</code>）</strong>。构造确定性冷请求，每请求使用独立 Cache Salt，核查 <code>cached_tokens = 0</code>，仅采集首个纯 Prefill Chunk 的主模型 Forward。</li>
+          <li><strong>纯 Prefill 阶段</strong>：以 PCP 分发后单 Die 实际处理的<strong>有效新增 Token 数（<code>token/die</code>）</strong>为横轴，进行多负载梯度扫描。构造确定性冷请求，每请求使用独立 Cache Salt，核查 <code>cached_tokens = 0</code>，仅采集首个纯 Prefill Chunk 的主模型 Forward。</li>
           <li><strong>纯 Decode 阶段</strong>：以单 Die 在纯 D 步上的<strong>活跃序列数（<code>batch/die</code>）</strong>为横轴，按 <code>1, 10, 20...</code> 递增扫描直至实测容量上限，固定 <code>10 batch/die</code> 为全局排序基准点；考虑投机解码（如 MTP5）满 Draft 验证长度 <code>q = 1 + num_speculative_tokens</code>，名义 Batch 上限需校验 <code>min(max_num_seqs, floor(max_num_batched_tokens / q))</code>，并确保采样窗口内无 Prefill Token 混入。</li>
         </ul>
       </li>
@@ -1038,7 +1038,7 @@
         </tbody>
       </table>
     </div>
-    <p>上述冻结 Top16 的耗时合计与设备时间窗之比在排序点为 <strong>94.01%</strong>，在高负载点为 <strong>107.47%</strong>。该比值按未舍入耗时计算，可能与表内两位小数占比的累加略有差异；设备任务可重叠，因此可以超过 100%，不能将其解释为互斥的步时构成或可直接消除的墙钟时间。第 16 类 <code>MatMulV3</code> 在标称 512 点为<strong>未触发</strong>，保留该状态，不以其他算子替代或补零展示。</p>
+    <p>上述冻结 Top16 的耗时合计与设备时间窗之比在排序点为 <strong>94.01%</strong>。该比值按未舍入耗时计算，可能与表内两位小数占比的累加略有差异；设备任务可重叠，因此可以超过 100%，不能将其解释为互斥的步时构成或可直接消除的墙钟时间。第 16 类 <code>MatMulV3</code> 在标称 512 点为<strong>未触发</strong>，保留该状态，不以其他算子替代或补零展示。</p>
 
     <div class="callout success">
       <div class="callout-title">同核异责拆分（以 MatMul 为例）</div>
@@ -1084,7 +1084,7 @@
       <summary>第一步：帕累托耗时筛选（抓大放小，锁定头部 80% 步时）</summary>
       <div class="details-body">
         <p>
-          按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类合计为 78.15%，扩展到前 7 类后达到 81.16%；高负载下还需单独核查冻结排名第 9 位的 ReduceScatter AICPU 控制（18.25%）。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
+          按单算子组步时占比 <code>op_us / step_us</code> 降序累加，<strong>截取累计步时占比达到 80% 的头部算子集合</strong>（集合大小由实测分布决定，不预设 TopK）。本次 P 侧排序点前 6 类合计为 78.15%，扩展到前 7 类后达到 81.16%。该累计值用于初筛；最终优化收益需结合关键路径、通算重叠与端到端复测判断，不能按各类占比直接相加。
         </p>
       </div>
     </details>
@@ -1095,7 +1095,7 @@
         <p>在应用 MFU/MBU 阈值前，必须按算子物理执行特征将其划分为三类，分别采用匹配的评估准则：</p>
         <ul>
           <li><strong>A 类 · 纯计算 / 纯访存算子</strong>（如独立 GEMM、Attention 打分、Norm/RoPE/SSM 状态更新）：<strong>直接适用 MFU 与 MBU 双指标评估</strong>。</li>
-          <li><strong>B 类 · 通算融合算子</strong>（如 MoE <code>MC2</code> / <code>MegaMoe</code> 融合 Dispatch/Combine + GroupedMatmul）：其设备耗时同时包含片间通信等待与本地计算/访存。</li>
+          <li><strong>B 类 · 通算融合算子</strong>（如 <code>MegaMoe</code> 融合 Dispatch/Combine + GroupedMatmul）：其设备耗时同时包含片间通信等待与本地计算/访存。</li>
           <li><strong>C 类 · 纯集合通信算子</strong>（如独立 <code>AllGather</code>、<code>ReduceScatter</code>、<code>AllToAll</code>）：矩阵 MFU 与 HBM MBU 均不适用，应转向核查<strong>互联链路有效带宽利用率（实测带宽 / HCCS 标称带宽）</strong>及是否可通过计算-通信重叠（Overlap）隐藏。</li>
         </ul>
       </div>
