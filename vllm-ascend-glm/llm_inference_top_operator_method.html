@@ -838,19 +838,67 @@
 
     <h3>3.2 硬件流水线瓶颈（Bound）归因</h3>
     <p>
-      基于 Profiling 采集的硬件执行单元流水线活跃度，判断算子的主要受限单元，并结合时间线分析同步等待与执行空泡。
+      基于 Profiling 采集的硬件执行单元流水线活跃度，先生成 Bound 初筛标签，再结合时间线、数据搬运及指令执行证据确认主要瓶颈。
     </p>
     <div class="card">
       <h4>硬件流水线 Bound 判定规则</h4>
-      <p><strong>活跃度统计</strong>：对同一算子统计各执行单元的活跃时间，按 <code>Ratio = &Sigma;active_us / &Sigma;kernel_us</code> 计算各单元活跃度。</p>
-      <p><strong>参与评估的执行单元</strong>：<code>Cube</code>、<code>Vector</code>、<code>MTE1</code>、<code>MTE2</code>、<code>MTE3</code>、<code>Scalar</code>、<code>Fixpipe</code>。</p>
+      <p><strong>活跃度统计</strong>：各流水线活跃度按本核指令活跃周期占本核总周期的比例计算，即 <code>Ratio = active_cycles / total_cycles</code>。多次调用或多个核汇总时，应按对应总周期加权；AIC 与 AIV 分别使用各自本核分母，保留采集范围与聚合方式。</p>
+      <p><strong>参与评估的执行单元</strong>：<code>Cube</code>、<code>Vector</code>、<code>MTE1</code>、<code>MTE2</code>、<code>MTE3</code>、<code>Scalar</code>、<code>Fixpipe</code>，其中 Scalar、MTE 等同名指标需注明来自 AIC 还是 AIV。</p>
       <ul>
-        <li><strong>仅一项达到相对阈值</strong>：以最高活跃度的 90% 为阈值，仅一项达到时，直接以该执行单元名称作为 Bound 标签。</li>
+        <li><strong>仅一项达到相对阈值</strong>：以最高活跃度的 90% 为阈值，仅一项达到时，以该执行单元名称作为 Bound 初筛标签。</li>
         <li><strong>两项接近最高值</strong>：两项活跃度均达到最高活跃度的 90% 时，标记为 <code>A / B</code>。</li>
         <li><strong>三项及以上并列</strong>：标记为 <code>Mixed</code>。</li>
         <li><strong>最高活跃度低于 0.30</strong>：在标签后添加 <code>?</code>，提示需进一步核查内部同步等待或 Launch 空泡。</li>
       </ul>
+      <p>上述 90% 为本指南采用的相对阈值，用于筛选优先排查的流水线；最终归因需结合关键路径及优化后的耗时变化验证。</p>
     </div>
+
+    <h4>AIC 本核活跃周期比例示例：Chunk KDA 与 MatMulV3</h4>
+    <p>以下数据取自提供的 Profiling 截图，保留原始算子名称与百分比，用于演示 AIC 侧的 Bound 归因。Cube 对应矩阵计算，MTE2 对应 GM 数据搬入，MTE1 对应 L1 到 L0A/L0B 搬运，Fixpipe 对应计算结果输出，Scalar 对应标量指令执行。</p>
+    <div class="table-wrap">
+      <table aria-label="Chunk KDA 与 MatMulV3 的 AIC 本核活跃周期比例及 Bound 初筛">
+        <thead>
+          <tr>
+            <th>算子</th>
+            <th>AIC Cube</th>
+            <th>AIC MTE2</th>
+            <th>AIC MTE1</th>
+            <th>AIC Fixpipe</th>
+            <th>AIC Scalar</th>
+            <th>AIC 侧 Bound 初筛</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Chunk KDA C32</strong></td>
+            <td>12.6%</td>
+            <td>24.4%</td>
+            <td>10.6%</td>
+            <td>13.2%</td>
+            <td><strong>69.7%</strong></td>
+            <td><code>Scalar</code></td>
+          </tr>
+          <tr>
+            <td><strong>MatMulV3</strong></td>
+            <td><strong>83.5%</strong></td>
+            <td><strong>77.7%</strong></td>
+            <td>70.0%</td>
+            <td>30.5%</td>
+            <td>36.6%</td>
+            <td><code>Cube / MTE2</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout info">
+      <div class="callout-title">从活跃周期数据到排查方向</div>
+      <ul>
+        <li><strong>Chunk KDA C32</strong>：最高值为 AIC Scalar 的 <strong>69.7%</strong>，相对阈值为 <code>69.7% &times; 90% = 62.73%</code>，仅 Scalar 达到阈值，得到 <code>Scalar</code> 标签。优先核查标量循环、索引与地址计算、控制分支及指令依赖，再结合 AIC/AIV 时间线确认其是否限制整体执行；本表的 AIC 数据不能单独确定 AIV 侧瓶颈。</li>
+        <li><strong>MatMulV3</strong>：最高值为 Cube 的 <strong>83.5%</strong>，相对阈值为 <code>83.5% &times; 90% = 75.15%</code>。MTE2 的 <strong>77.7%</strong> 也达到阈值，MTE1 的 <strong>70.0%</strong> 未达到，因此得到 <code>Cube / MTE2</code> 标签。优先核查矩阵计算与数据搬入的重叠、分块和缓存复用，再结合搬运带宽及等待指标判断瓶颈来源。</li>
+      </ul>
+      <p>各流水线可并行执行，活跃周期比例无需相加为 100%。Cube 活跃度与 MFU、MTE2 活跃度与 HBM 带宽利用率分别采用不同指标定义；高活跃度是否构成性能瓶颈，需要时间线和优化实验支持。</p>
+    </div>
+    <p class="formula-note">数据来源：用户提供的 Profiling 截图（AIC 本核活跃周期比例）。指标定义参考 <a class="ext-link" href="https://github.com/Ascend/msopprof/blob/master/docs/zh/user_guide/msopprof_performance_data.md" target="_blank" rel="noopener">Ascend msopprof 性能数据说明</a>。</p>
 
     <h3>3.3 业界标杆参照：DeepSeek 开源昇腾算子剖析与实测数据</h3>
     <p>
