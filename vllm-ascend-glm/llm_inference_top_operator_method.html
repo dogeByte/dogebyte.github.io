@@ -660,8 +660,6 @@
       </table>
     </div>
 
-    <p class="formula-note">FP32 Vector 为同配置理论推算值：按本表 BF16 Cube <strong>280 TFLOPS/Die</strong>、AIC:AIV = 1:2，并假设 Cube 与 Vector 同频；Cube 每周期 4,096 次乘加，每个 AIV 的 FP32 FMA 每周期处理 64 个元素，乘加均计 2 FLOPs，因此单 Die 为 <code>280 &times; (2 &times; 64 &times; 2) / (4,096 &times; 2) = 8.75 TFLOPS</code>，双 Die 单卡为 <strong>17.5 TFLOPS</strong>。依据：<a class="ext-link" href="https://arxiv.org/html/2506.12708v2#S3.SS3.SSS1" target="_blank" rel="noopener">910C 核心配置</a>、<a class="ext-link" href="https://www.hiascend.com/developer/techArticles/20240816-1?envFlag=1" target="_blank" rel="noopener">Cube 每周期计算量</a>、<a class="ext-link" href="https://asc.gitcode.com/api/appendix/vector_instruction_theoretical_perf_summary.html" target="_blank" rel="noopener">A2/A3 Vector 指令理论性能</a>。</p>
-
     <h4>单卡硬件特性差异与推理瓶颈映射</h4>
     <ul>
       <li><strong>计算密集型优势（Compute-Bound 维度）</strong>：按单卡聚合口径，昇腾 A3 的 FP16/BF16 与 INT8 稠密算力（560 TFLOPS / 1,120 TOPS）约为 H20 单卡的 <strong>3.78&times;</strong>。长序列 Prefill 或大 Batch 矩阵运算能否兑现该优势，取决于两 Die 的负载均衡、算子效率和通信开销。</li>
