@@ -677,7 +677,7 @@
           <strong>负载与瓶颈特征</strong>：典型长上下文首字响应场景（如 16K 提示词冷输入、Prefix Cache 0% 命中，P 实例采用 <code>PCP16 &middot; DP1 &middot; TP1</code> 并行切分）。单步每 Die 需处理数千有效新增 Token，计算访存比极高，核心瓶颈落在 <code>Cube</code> 矩阵算力吞吐（W8A8 / BF16）以及 PCP/EP 集合通信（<code>AllGather</code> / <code>ReduceScatter</code>）分摊效率上。
         </p>
         <p style="margin-bottom:0;">
-          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.0&times;）。
+          <strong>目标倍率推导</strong>：A3 单卡聚合矩阵峰值约为 H20 单卡的 <strong>3.78&times;</strong>，但峰值比不等于业务吞吐比。应在两 Die 充分并行并控制通信开销的条件下，以满足 <code>TTFT &le; 2s</code> 的<strong>每卡吞吐倍率 X<sub>P</sub></strong>衡量业务目标（如 2.5&times;）。
         </p>
       </div>
       <div class="card highlight">
