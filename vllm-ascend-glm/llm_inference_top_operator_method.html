@@ -1004,7 +1004,7 @@
         <text x="662" y="146" fill="#eaf2fb" font-size="12" font-weight="600">&bull; 独立复算 MFU / MBU / Bound</text>
         <text x="662" y="182" fill="#4ade80" font-size="11">产出：四维可视化分析报告</text>
       </svg>
-      <figcaption>图 4-1：算子扫描（operator-scan）标准化三阶段流水线数据流</figcaption>
+      <figcaption>图 4-1：算子扫描标准化三阶段流水线数据流</figcaption>
     </figure>
 
     <h3>4.1 三阶段扫描流水线核心技术规范</h3>
@@ -1037,7 +1037,7 @@
           <tr>
             <td><code>原层 3</code></td>
             <td><code>新层 1</code></td>
-            <td><strong>稀疏 MLA + MoE</strong></td>
+            <td><strong>DSA + MoE</strong></td>
             <td>覆盖稀疏注意力聚合（<code>KvQuantSparseFlashAttentionVllm</code>）、KeyPool 索引构建及路由/共享专家路径。</td>
           </tr>
           <tr>
