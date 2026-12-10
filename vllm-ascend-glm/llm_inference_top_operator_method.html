@@ -1075,31 +1075,7 @@
 
     <h4>阶段三：按原始设备算子与功能位置分类（report）</h4>
     <p>依据调用栈、张量流向与模型结构位置，<strong>非纯通信算子按“唯一原始设备算子名＋功能职责”分类</strong>，同名异责分别统计；<strong>纯集合通信及其独立控制算子仅按唯一原始设备算子名跨功能累计</strong>，功能明细作为证据保留，不重复计入榜单。不同原始算子不合并，含计算的原生融合算子保留真实执行边界。本版从排序点全部候选重新选取耗时最高的 <strong>Top16</strong>，其余扫描点沿用冻结类别及顺序。</p>
-    <p><strong>以 <a href="glm53-flash-operator-scan/prefill.html#summary">GLM-5.3-Flash 最新纯 Prefill 扫描报告</a>为例</strong>，下表同步排序点与高负载点的冻结 Top16。耗时单位为 <code>&mu;s/die/forward</code>，占比为该类平均耗时除以对应点的平均设备时间窗。</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>排序</th><th>功能分类与原始设备算子</th><th>1,024 耗时</th><th>1,024 占比</th><th>4,096 耗时</th><th>4,096 占比</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td><a href="glm53-flash-operator-scan/prefill.html#op-1">MoE 路由专家融合计算</a><br><code>MegaMoe</code></td><td>14,748.22</td><td>30.77%</td><td>31,957.00</td><td>22.94%</td></tr>
-          <tr><td>2</td><td><a href="glm53-flash-operator-scan/prefill.html#op-2">AllGather 数据传输</a><br><code>hcom_allGather_</code></td><td>9,062.10</td><td>18.90%</td><td>11,270.07</td><td>8.09%</td></tr>
-          <tr><td>3</td><td><a href="glm53-flash-operator-scan/prefill.html#op-3">KDA 分块状态递推</a><br><code>ChunkFwdH</code></td><td>4,580.02</td><td>9.55%</td><td>19,183.49</td><td>13.77%</td></tr>
-          <tr><td>4</td><td><a href="glm53-flash-operator-scan/prefill.html#op-4">SFA INT8 KV 稀疏注意力</a><br><code>KvQuantSparseFlashAttentionVllm</code></td><td>4,010.91</td><td>8.37%</td><td>16,508.15</td><td>11.85%</td></tr>
-          <tr><td>5</td><td><a href="glm53-flash-operator-scan/prefill.html#op-5">ReduceScatter 数据传输</a><br><code>hcom_reduceScatter_</code></td><td>2,747.16</td><td>5.73%</td><td>9,731.08</td><td>6.98%</td></tr>
-          <tr><td>6</td><td><a href="glm53-flash-operator-scan/prefill.html#op-6">KDA 输入投影矩阵乘</a><br><code>MatMulV3</code></td><td>2,313.09</td><td>4.83%</td><td>8,815.70</td><td>6.33%</td></tr>
-          <tr><td>7</td><td><a href="glm53-flash-operator-scan/prefill.html#op-7">AllGather AICPU 控制</a><br><code>allgatherAicpuKernel</code></td><td>1,444.84</td><td>3.01%</td><td>6,462.77</td><td>4.64%</td></tr>
-          <tr><td>8</td><td><a href="glm53-flash-operator-scan/prefill.html#op-8">KDA 分块预处理</a><br><code>ChunkKdaFwdPrepare</code></td><td>949.78</td><td>1.98%</td><td>3,636.81</td><td>2.61%</td></tr>
-          <tr><td>9</td><td><a href="glm53-flash-operator-scan/prefill.html#op-9">ReduceScatter AICPU 控制</a><br><code>reduce_scatterAicpuKernel</code></td><td>872.42</td><td>1.82%</td><td>25,434.47</td><td>18.25%</td></tr>
-          <tr><td>10</td><td><a href="glm53-flash-operator-scan/prefill.html#op-10">超连接前处理</a><br><code>HcPre</code></td><td>755.44</td><td>1.58%</td><td>2,666.78</td><td>1.91%</td></tr>
-          <tr><td>11</td><td><a href="glm53-flash-operator-scan/prefill.html#op-11">词嵌入词表索引读取</a><br><code>GatherV2</code></td><td>647.65</td><td>1.35%</td><td>2,611.22</td><td>1.87%</td></tr>
-          <tr><td>12</td><td><a href="glm53-flash-operator-scan/prefill.html#op-12">词嵌入分片掩码填充</a><br><code>MaskedFill</code></td><td>624.99</td><td>1.30%</td><td>2,521.57</td><td>1.81%</td></tr>
-          <tr><td>13</td><td><a href="glm53-flash-operator-scan/prefill.html#op-13">超连接后处理</a><br><code>HcPost</code></td><td>587.36</td><td>1.23%</td><td>2,052.65</td><td>1.47%</td></tr>
-          <tr><td>14</td><td><a href="glm53-flash-operator-scan/prefill.html#op-14">KDA 并行行重排</a><br><code>Index</code></td><td>579.89</td><td>1.21%</td><td>2,331.66</td><td>1.67%</td></tr>
-          <tr><td>15</td><td><a href="glm53-flash-operator-scan/prefill.html#op-15">KDA 输出投影行重排</a><br><code>Index</code></td><td>571.26</td><td>1.19%</td><td>2,365.77</td><td>1.70%</td></tr>
-          <tr><td>16</td><td><a href="glm53-flash-operator-scan/prefill.html#op-16">KDA 输出投影矩阵乘</a><br><code>MatMulV3</code></td><td>568.32</td><td>1.19%</td><td>2,202.81</td><td>1.58%</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>上述冻结 Top16 的耗时合计与设备时间窗之比在排序点为 <strong>94.01%</strong>。该比值按未舍入耗时计算，可能与表内两位小数占比的累加略有差异；设备任务可重叠，因此可以超过 100%，不能将其解释为互斥的步时构成或可直接消除的墙钟时间。第 16 类 <code>MatMulV3</code> 在标称 512 点为<strong>未触发</strong>，保留该状态，不以其他算子替代或补零展示。</p>
+    
 
     <div class="callout success">
       <div class="callout-title">同核异责拆分（以 MatMul 为例）</div>
