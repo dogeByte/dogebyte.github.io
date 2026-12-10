@@ -897,6 +897,22 @@
     </div>
     <p class="formula-note">指标定义参考 <a class="ext-link" href="https://github.com/Ascend/msopprof/blob/master/docs/zh/user_guide/msopprof_performance_data.md" target="_blank" rel="noopener">Ascend msopprof 性能数据说明</a>。</p>
 
+    <div class="card">
+      <h4>优化目标线：40% 保底、75% 牵引</h4>
+      <p>在进入业界标杆对比前，先统一单算子优化的两档工程目标。对于适用 MFU / MBU 评估的算子，以 <code>U<sub>max</sub> = max(MFU, MBU)</code> 衡量其主要资源的利用水平，并结合耗时占比确定优化优先级。</p>
+      <div class="grid-2">
+        <div class="card zone-red">
+          <h4>40% 保底线：首轮优化的基础目标</h4>
+          <p>当 <code>U<sub>max</sub> &lt; 40%</code> 时，优先排查分块、数据搬运、标量控制与同步等待等问题；对耗时占比高的候选算子，首轮改造以达到 <strong>40%</strong> 为基础目标。</p>
+        </div>
+        <div class="card zone-warn">
+          <h4>75% 牵引线：对齐高性能实现的进阶目标</h4>
+          <p>当 <code>40% &le; U<sub>max</sub> &lt; 75%</code> 时，围绕 Bound 归因开展流水线、缓存复用与计算搬运重叠优化，以 <strong>75%</strong> 为进阶目标；达到后，结合剩余耗时与研发成本判断继续优化的收益。</p>
+        </div>
+      </div>
+      <p>两条目标线用于本指南的工程分级。MFU / MBU 衡量资源利用水平，流水线活跃周期比例帮助定位排查方向，优化效果最终通过同负载下的算子耗时与端到端性能复测确认。下节给出 75% 牵引目标的业界标杆参照。</p>
+    </div>
+
     <h3>3.3 业界标杆参照：DeepSeek 开源昇腾算子剖析与实测数据</h3>
     <p>
       为何将 <strong>75%</strong> 设为可优化算子的核心牵引目标？以 DeepSeek 开源生态面向华为昇腾平台发布的代表性高性能算子库（<strong>DeepGEMM-Ascend</strong>、<strong>FlashMLA 昇腾版</strong>）在昇腾 NPU 上的官方实测基准为物理参照标杆，可以看到软硬协同优化所能触及的工程极限：
